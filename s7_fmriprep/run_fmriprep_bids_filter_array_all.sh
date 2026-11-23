@@ -337,6 +337,16 @@ donefile="${donedir}/\${subid}.done"
 
 # Use a per-subject BIDS filter if one was generated (--sessions-csv runs),
 # so fMRIPrep only processes the requested sessions for this subject.
+# fMRIPrep 25.x with --subject-anatomical-reference sessionwise builds one workflow
+# per session and aborts the whole subject ("No BOLD images found") if any session
+# has no BOLD (e.g. an anatomy-only visit). Restrict to sessions that have BOLD.
+ses_labels=\$(ls ${idir}/\${subid}/ses-*/func/*_bold.nii* 2>/dev/null | sed -E 's#.*/ses-([^/]+)/func/.*#\1#' | sort -u | tr '\n' ' ')
+ses_all=\$(ls -d ${idir}/\${subid}/ses-* 2>/dev/null | wc -l)
+echo "Sessions with BOLD: \${ses_labels:-none} (of \${ses_all} session folders)"
+session_arg=""
+if [ -n "\${ses_labels// /}" ]; then
+  session_arg="--session-label \${ses_labels}"
+fi
 bids_filter_arg=""
 if [ -f "${filterdir}/\${subid}_filter.json" ]; then
   bids_filter_arg="--bids-filter-file /filters/\${subid}_filter.json"
@@ -358,6 +368,7 @@ apptainer run \\
   /out \\
   participant \\
   --participant-label \${subid} \\
+  \${session_arg} \\
   \${bids_filter_arg} \\
   --force syn-sdc \\
   --ignore fieldmaps \\
