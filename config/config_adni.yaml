@@ -65,8 +65,10 @@ paths:
 
 containers:
   use_singularity: true
-  mriqc_image: "${CONTAINERS_DIR:-/containers}/mriqc-24.0.0.sif"
-  fmriprep_image: "${CONTAINERS_DIR:-/containers}/fmriprep-24.0.0.sif"
+  # Built from docker://nipreps/mriqc:24.0.2 (the image reports 24.1.0.dev0+gd5b13cb5.d20240826)
+  mriqc_image: "${CONTAINERS_DIR:-/containers}/mriqc-24.0.2.simg"
+  # Built from docker://nipreps/fmriprep:25.2.3 (version used for the published sample)
+  fmriprep_image: "${CONTAINERS_DIR:-/containers}/fmriprep-25.2.3.simg"
   freesurfer_license: "${FREESURFER_LICENSE:-/opt/freesurfer/license.txt}"
 
 hpc:

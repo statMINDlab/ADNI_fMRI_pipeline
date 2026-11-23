@@ -24,6 +24,8 @@ class AnchorTable:
         # Sort and deduplicate
         df["version_num"] = df["source_version"].str.extract(r"v(\d+)").astype(int)
         df = df[df["Path"].notnull() & (df["Path"].str.strip() != "")]
+        # repeated header lines from concatenated per-batch TSVs
+        df = df[df["Subject_ID"].astype(str).str.strip() != "Subject_ID"]
         df = df.sort_values("version_num", ascending=False)
         df = df.drop_duplicates(subset=["Subject_ID", "VISCODE"], keep="first").copy()
         df.drop(columns=["version_num"], inplace=True)

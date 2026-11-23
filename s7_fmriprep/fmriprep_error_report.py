@@ -30,11 +30,11 @@ PATTERNS = [
      "FreeSurfer: license missing/invalid",
      "Bind a valid FS license to /opt/freesurfer/license.txt."),
 
-    (re.compile(r"No such file or directory: '.*/opt/freesurfer/license\\.txt'", re.I),
+    (re.compile(r"No such file or directory: '.*/opt/freesurfer/license\.txt'", re.I),
      "FreeSurfer: license path not bound",
      "Bind FS license path (-B) and use --fs-license-file /opt/freesurfer/license.txt."),
 
-    (re.compile(r"MemoryError|Cannot allocate memory|killed process.*out of memory|killed\\s+.*mem", re.I),
+    (re.compile(r"MemoryError|Cannot allocate memory|killed process.*out of memory|killed\s+.*mem", re.I),
      "Resources: Out of memory",
      "Increase --mem/--cpus-per-task; consider dropping --cifti-output."),
 
@@ -74,7 +74,7 @@ PATTERNS = [
      "TemplateFlow cache/bind issue",
      "Bind TEMPLATEFLOW cache or allow caching under $HOME/.cache/templateflow."),
 
-    (re.compile(r"antsRegistration.*Command failed|ANTs\\) Exception", re.I),
+    (re.compile(r"antsRegistration.*Command failed|ANTs\) Exception", re.I),
      "ANTs: registration failed",
      "Often OOM or bad inputs; try more memory or fewer output spaces."),
 
@@ -82,7 +82,7 @@ PATTERNS = [
      "Crash: segmentation fault",
      "Generic crash; check earlier errors and memory."),
 
-    (re.compile(r"Node .* failed|Crash file written to|Traceback \\(most recent call last\\):", re.I),
+    (re.compile(r"Node .* failed|Crash file written to|Traceback \(most recent call last\):", re.I),
      "Nipype node crash",
      "Inspect crashfile for node name and traceback."),
 
@@ -110,11 +110,11 @@ CRASH_GLOBS = [
 
 def guess_subject_session_from_text(text: str):
     sub = None; ses = None
-    m = re.search(r"\\bsub-[A-Za-z0-9]+", text)
+    m = re.search(r"\bsub-[A-Za-z0-9]+", text)
     if m: sub = m.group(0)
-    m2 = re.search(r"\\bses-[A-Za-z0-9]+", text)
+    m2 = re.search(r"\bses-[A-Za-z0-9]+", text)
     if m2: ses = m2.group(0)
-    m3 = re.search(r"\\b(M\\d{3})\\b", text)
+    m3 = re.search(r"\b(M\d{3})\b", text)
     if not ses and m3: ses = f"ses-{m3.group(1)}"
     return sub, ses
 
@@ -228,7 +228,7 @@ def main():
     for p in sorted(set(crash_files)):
         txt = read_tail(p, n=60000)
         sub, ses = guess_subject_session_from_text(txt + ' ' + p.name)
-        m = re.search(r'Node: ([^\\n]+)', txt)
+        m = re.search(r'Node: ([^\n]+)', txt)
         node = m.group(1).strip() if m else ''
 
         cat, detail = classify_text(txt)

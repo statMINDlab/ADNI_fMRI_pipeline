@@ -127,8 +127,8 @@ You can then generate a rerun job array targeting only those subjects.
           --fmriprep s8_final_qc/motion_summary.tsv --deriv <fmriprep derivatives> \
           --log-subjects fmriprep_logs_subjects.tsv
 
-Note: `fmriprep_error_report.py` predates these scripts and several of its patterns
-do not match (they are written with doubled backslashes inside raw strings); prefer
-`parse_pipeline_logs.py` for counts.
+Note: `fmriprep_error_report.py` (used by the re-run helper above) scans crash files as
+well as logs; for per-subject outcome and failure counts that include re-runs, use
+`parse_pipeline_logs.py`.
 
 Now, continue on to Step 8 (`s8_final_qc/README.md`).

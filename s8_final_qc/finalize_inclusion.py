@@ -232,7 +232,7 @@ def main():
 
     # Optional MRIQC exclusions
     if args.iqm_outliers is not None and os.path.exists(args.iqm_outliers):
-        iqm = pd.read_csv(args.iqm_outliers)
+        iqm = pd.read_csv(args.iqm_outliers, sep="\t" if str(args.iqm_outliers).lower().endswith((".tsv", ".tab")) else ",")
         iqm["exclude_mriqc"] = mriqc_exclude_column(iqm)
         merged = merged.merge(
             iqm[["sub", "ses", "exclude_mriqc"]],

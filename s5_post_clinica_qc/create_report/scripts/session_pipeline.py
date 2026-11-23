@@ -40,7 +40,13 @@ class SessionFilterPipeline:
 
     def __init__(self, csv_path):
         # === Load and store the input dataset ===
-        self.df_original = pd.read_csv(csv_path)
+        self.df_original = pd.read_csv(csv_path, low_memory=False)
+        # Drop header lines repeated inside the CSV (left when per-batch tables are
+        # concatenated); otherwise they count as an extra subject/session.
+        hdr = self.df_original["Subject_ID"].astype(str).str.strip() == "Subject_ID"
+        if hdr.any():
+            print(f"[SessionFilterPipeline] dropped {int(hdr.sum())} repeated header row(s) from {csv_path}")
+            self.df_original = self.df_original[~hdr].reset_index(drop=True)
         self.df_current = self.df_original.copy()
         self.initial_count = len(self.df_original)
 

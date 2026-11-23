@@ -194,7 +194,10 @@ def collect_idsets(paths: Dict[str, Path], mriqc_exclude_col: str) -> "Dict[str,
     after_postclinica = _ids_from_pipeline_df(pipeline.df_current)
 
     # MRIQC: sessions with IQMs, and the subset kept after post-MRIQC QC.
-    mq = pd.read_csv(paths["mriqc_iqms_table"], low_memory=False)
+    mq_path = str(paths["mriqc_iqms_table"])
+    # adni_outlier_pipeline.R writes all_IQMs_with_QC_flags_clean.tsv; accept TSV or CSV
+    mq = pd.read_csv(mq_path, sep="\t" if mq_path.lower().endswith((".tsv", ".tab")) else ",",
+                     low_memory=False)
     mriqc_ids = set(zip(mq["sub"].astype(str), mq["ses"].astype(str), strict=False))
     excl = mriqc_exclude_series(mq, mriqc_exclude_col)
     if excl is not None:
