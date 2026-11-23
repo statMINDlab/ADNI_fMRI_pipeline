@@ -270,7 +270,11 @@ echo "  ${#pairs[@]} subject(s) queued."
 
 
 # 7. Write job array input file
-split_prefix="${sdir}/job_array_input_part_" # Split input into chunks of 499 (SLURM max is 500)
+# Each launcher run gets its own folder, so a new run never overwrites the subject
+# list that a still-pending array reads at task start.
+rundir="${sdir}/runs/$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$rundir"
+split_prefix="${rundir}/job_array_input_part_" # Split input into chunks of 499 (SLURM max is 500)
 printf "%s\n" "${pairs[@]}" | split -l 499 - "$split_prefix"
 
 
@@ -279,7 +283,7 @@ for chunk_file in "${split_prefix}"*; do
   part_name=$(basename "$chunk_file")
   part_suffix="${part_name##*_}"  # e.g., 'aa', 'ab', etc.
   input_file="$chunk_file"
-  job_script="${sdir}/fmriprep_array_${part_suffix}.slurm"
+  job_script="${rundir}/fmriprep_array_${part_suffix}.slurm"
   num_jobs=$(wc -l < "$input_file")
   max_index=$((num_jobs - 1))
 
