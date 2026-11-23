@@ -9,7 +9,8 @@ fixed, so this script:
 
 1. builds a template from the scans Step 4b *did* write (status "written"), grouped
    by number of slices and TR (rounded to 0.1 s), and checks that the scans in each
-   group share one timing vector (max deviation <= --max-dev-s, default 0.02 s);
+   group share one timing vector (max deviation <= --max-dev-s, default 0.03 s; at least
+   --min-n scans, default 10);
 2. for every "unmatched"/"ambiguous" scan in the report whose NIfTI slice count and
    JSON TR match a consistent template group, writes that template as SliceTiming,
    plus "SliceTimingSource" describing the imputation.
@@ -44,7 +45,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--report", required=True, help="slice_timing_report.tsv from insert_philips_slicetiming.py")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--max-dev-s", type=float, default=0.02)
+    ap.add_argument("--max-dev-s", type=float, default=0.03,
+                    help="max deviation (s) of any scan from the group median (default 0.03)")
+    ap.add_argument("--min-n", type=int, default=10,
+                    help="minimum scans in a group for it to be used as a template (default 10)")
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
 
@@ -67,8 +71,8 @@ def main():
         A = np.vstack(arrs)
         med = np.median(A, axis=0)
         dev = float(np.abs(A - med).max())
-        ok = dev <= a.max_dev_s
-        print(f"  {key[0]} slices, TR {key[1]} s: n = {len(arrs)}, max deviation {dev:.4f} s -> {'used' if ok else 'NOT used (inconsistent)'}")
+        ok = dev <= a.max_dev_s and len(arrs) >= a.min_n
+        print(f"  {key[0]} slices, TR {key[1]} s: n = {len(arrs)}, max deviation {dev:.4f} s -> {'used' if ok else ('NOT used (too few scans)' if len(arrs) < a.min_n else 'NOT used (inconsistent)')}")
         if ok:
             templates[key] = [round(float(v), 6) for v in med]
 
