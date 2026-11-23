@@ -678,3 +678,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# TR repair / slice-timing imputation reports (contain subject IDs / paths).
+s4_clinica/tr_fix_report*.tsv
+s4b_slice_timing/slice_timing_imputed*.tsv
+*.trfix.bak
+*.stimpute.bak

@@ -23,6 +23,9 @@
 #   --subjects-csv FILE  Use FILE instead of paths.fmriprep_heuristics_csv.
 #   --ignore-done        Do not skip subjects that already have a .done marker
 #                        (use this to re-run subjects, e.g. after SliceTiming injection).
+#   --mem GB             Memory per job in GB (default 32, as in the original runs).
+#                        When given, fMRIPrep is also told to stay 4 GB below it
+#                        (--mem-mb). Use 64 for out-of-memory re-runs.
 #   --dry-run            Build job scripts without loading Apptainer or submitting.
 #
 set -euo pipefail
@@ -35,11 +38,13 @@ SUBJECT_LIST_FILE=""
 SESSIONS_CSV=""
 SUBJECTS_CSV_OVERRIDE=""
 IGNORE_DONE=0
+MEM_GB=32
+MEM_MB_ARG=""
 
 usage() {
   echo "Usage: $0 [--config cfg.yaml] [--subjects \"002_S_0413 130_S_1234\"]" >&2
   echo "          [--subject-list FILE] [--sessions-csv FILE] [--subjects-csv FILE]" >&2
-  echo "          [--ignore-done] [--dry-run]" >&2
+  echo "          [--ignore-done] [--mem GB] [--dry-run]" >&2
 }
 
 # Normalize a subject token (002_S_0413 | sub-ADNI002S0413 | ADNI002S0413) to
@@ -77,6 +82,12 @@ while [[ $# -gt 0 ]]; do
     --ignore-done)
       IGNORE_DONE=1
       shift 1
+      ;;
+    --mem)
+      MEM_GB="$2"
+      [[ "$MEM_GB" =~ ^[0-9]+$ ]] || { echo "--mem must be an integer (GB)" >&2; exit 1; }
+      MEM_MB_ARG="--mem-mb $(( (MEM_GB - 4) * 1024 ))"
+      shift 2
       ;;
     --dry-run)
       DRY_RUN=1
@@ -281,7 +292,7 @@ ${SLURM_MAIL_USER:+#SBATCH --mail-user=${SLURM_MAIL_USER}}
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
-#SBATCH --mem=32G
+#SBATCH --mem=${MEM_GB}G
 #SBATCH --time=80:00:00
 #SBATCH --array=0-${max_index}%400
 #SBATCH -o /dev/null
@@ -353,6 +364,7 @@ apptainer run \\
   --fs-subjects-dir /fsdir \\
   --skip-bids-validation \\
   --nprocs 16 \\
+  ${MEM_MB_ARG} \\
   --stop-on-first-crash \\
   --work-dir "/work" \\
   --clean-workdir
