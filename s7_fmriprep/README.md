@@ -105,4 +105,30 @@ Large-scale fMRIPrep runs often fail for a subset of subjects due to missing dat
 
 You can then generate a rerun job array targeting only those subjects.
 
+### Counting failures and run times
+
+- `s7_fmriprep/parse_pipeline_logs.py` parses the per-subject SLURM logs of Clinica,
+  MRIQC or fMRIPrep (`sub-*/log_*.out`, `rerun_*.out`, `rerun_syn_*.out`,
+  `rerun_nosyn_*.out`; Clinica `cl-*.out*` with `--glob "**/cl-*.out*"`). It reports
+  the outcome and failure type of each subject's latest attempt, the number of
+  attempts, which re-run type succeeded, and wall-clock run times; for Clinica it
+  also counts sessions whose fMRI was converted without a T1w. The `*_summary.txt`
+  output has counts only; `*_runs.tsv` and `*_subjects.tsv` contain subject IDs and
+  must stay out of version control (they are covered by `.gitignore`).
+
+      python s7_fmriprep/parse_pipeline_logs.py <fmriprep_results>/scripts/logs --out-prefix fmriprep_logs
+
+- `s7_fmriprep/classify_fmriprep_drops.py` takes the sessions that passed post-MRIQC QC
+  but are missing from the fMRIPrep stage (the definition used for Table 4) and assigns
+  each to a cause using the parsed logs and the derivatives on disk:
+
+      python s8_final_qc/collect_sample_sizes.py --print-only --dump-stage postmriqc --dump-out postmriqc.tsv
+      python s7_fmriprep/classify_fmriprep_drops.py --postmriqc postmriqc.tsv \
+          --fmriprep s8_final_qc/motion_summary.tsv --deriv <fmriprep derivatives> \
+          --log-subjects fmriprep_logs_subjects.tsv
+
+Note: `fmriprep_error_report.py` predates these scripts and several of its patterns
+do not match (they are written with doubled backslashes inside raw strings); prefer
+`parse_pipeline_logs.py` for counts.
+
 Now, continue on to Step 8 (`s8_final_qc/README.md`).

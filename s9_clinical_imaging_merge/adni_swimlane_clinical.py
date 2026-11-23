@@ -393,10 +393,11 @@ def build_combined_figure(merged: pd.DataFrame,
                           max_days: int = MAX_MATCH_DAYS,
                           binsize: int = 7) -> go.Figure:
     """
-    Single figure with three panels:
+    Single figure with four panels:
         A (full width, top)   swimlane of imaging + matched clinical visits
         B (bottom left)       histogram of the imaging<->clinical gap
-        C (bottom right)      per-group summary statistics table
+        C (bottom middle)     per-group gap statistics table
+        D (bottom right)      imaging sessions per participant, per group
 
     Panel B overlays the three dx groups rather than stacking them, since a
     half-width panel is too narrow for three legible stacked subplots.
@@ -410,10 +411,12 @@ def build_combined_figure(merged: pd.DataFrame,
     # Panel B (histogram) is given the wider, shorter share; panel C is a
     # transposed (metric-per-row) table, so it stays narrow.
     ROW1_H, ROW2_H = 0.76, 0.24
-    COL1_W, COL2_W = 0.70, 0.30
-    VSPACE, HSPACE = 0.10, 0.07
-    row2_top = ROW2_H * (1 - VSPACE)              # top edge of panels B and C
-    col2_left = COL1_W * (1 - HSPACE) + HSPACE    # left edge of panel C
+    COL1_W, COL2_W, COL3_W = 0.44, 0.28, 0.28
+    VSPACE, HSPACE = 0.10, 0.045
+    row2_top = ROW2_H * (1 - VSPACE)              # top edge of panels B-D
+    avail_w = 1 - 2 * HSPACE
+    col2_left = COL1_W * avail_w + HSPACE                 # left edge of panel C
+    col3_left = (COL1_W + COL2_W) * avail_w + 2 * HSPACE  # left edge of panel D
 
     n        = len(subjects)
     y_pos    = {s["sub"]: i for i, s in enumerate(subjects)}
@@ -421,11 +424,11 @@ def build_combined_figure(merged: pd.DataFrame,
     group_of = {s["sub"]: s["final_dx"] for s in subjects}
 
     fig = make_subplots(
-        rows=2, cols=2,
-        specs=[[{"type": "xy", "colspan": 2}, None],
-               [{"type": "xy"}, {"type": "table"}]],
+        rows=2, cols=3,
+        specs=[[{"type": "xy", "colspan": 3}, None, None],
+               [{"type": "xy"}, {"type": "table"}, {"type": "table"}]],
         row_heights=[ROW1_H, ROW2_H],
-        column_widths=[COL1_W, COL2_W],
+        column_widths=[COL1_W, COL2_W, COL3_W],
         vertical_spacing=VSPACE,
         horizontal_spacing=HSPACE,
     )
@@ -570,6 +573,38 @@ def build_combined_figure(merged: pd.DataFrame,
                    font=dict(size=14, color=["#222"] + ["#333"] * len(groups))),
     ), row=2, col=2)
 
+    # ── Panel D: imaging sessions per participant ────────────────────────────
+    # Participants grouped by final diagnosis (as in panel A), counted by how
+    # many imaging sessions they contribute; converters = participants whose
+    # visit-level diagnosis changes across their sessions.
+    def _visits(d: str) -> list:
+        ss = subjects if d == "All" else [s for s in subjects if s["final_dx"] == d]
+        nimg = pd.Series([s["n_img"] for s in ss], dtype=float)
+        if not len(nimg):
+            return ["0"] * 8
+        out = []
+        for k in (1, 2, 3, 4):
+            out.append(f"{int(nimg.eq(k).sum())}")
+        out.append(f"{int(nimg.ge(5).sum())}")
+        out.append(f"{nimg.mean():.1f}")
+        out.append(f"{int(nimg.max())}")
+        out.append(f"{sum(1 for s in ss if s['converter'])}")
+        return out
+
+    vis_names = ["1 session", "2 sessions", "3 sessions", "4 sessions",
+                 "5+ sessions", "Mean", "Maximum", "Converters"]
+    vcols = [vis_names] + [_visits(d) for d in groups]
+    fig.add_trace(go.Table(
+        columnwidth=[100, 50, 50, 50, 50],
+        header=dict(values=[f"<b>{h}</b>" for h in [""] + groups],
+                    fill_color=hdr_fills, align="center",
+                    font=dict(size=15, color=hdr_fonts), height=30),
+        cells=dict(values=vcols,
+                   fill_color=col_fills,
+                   align=["left"] + ["center"] * len(groups), height=26,
+                   font=dict(size=14, color=["#222"] + ["#333"] * len(groups))),
+    ), row=2, col=3)
+
     # ── shapes / annotations ─────────────────────────────────────────────────
     shapes, annotations = [], []
     prev = None
@@ -597,7 +632,8 @@ def build_combined_figure(merged: pd.DataFrame,
     # panel letters, anchored to the true domain corners
     for letter, px, py in [("A", 0.0, 1.0),
                            ("B", 0.0, row2_top),
-                           ("C", col2_left, row2_top)]:
+                           ("C", col2_left, row2_top),
+                           ("D", col3_left, row2_top)]:
         annotations.append(dict(
             x=px, y=py, xref="paper", yref="paper",
             xanchor="right", yanchor="bottom",
@@ -608,7 +644,8 @@ def build_combined_figure(merged: pd.DataFrame,
     for text, px, py in [
             ("Imaging sessions and matched clinical visits", 0.012, 1.0),
             ("Imaging–clinical gap", 0.012, row2_top),
-            ("Gap statistics by group", col2_left + 0.012, row2_top)]:
+            ("Gap statistics by group", col2_left + 0.012, row2_top),
+            ("Sessions per participant", col3_left + 0.012, row2_top)]:
         annotations.append(dict(
             x=px, y=py, xref="paper", yref="paper",
             xanchor="left", yanchor="bottom", showarrow=False,
@@ -869,6 +906,9 @@ def parse_args():
                    help="Output HTML for the imaging-clinical gap histogram")
     p.add_argument("--combined-output", default="adni_combined_figure.html",
                    help="Output HTML for the combined A/B/C panel figure")
+    p.add_argument("--combined-image", default=None,
+                   help="Optional static export of the combined figure "
+                        "(.png/.pdf/.svg; needs kaleido)")
     p.add_argument("--binsize", type=int, default=7,
                    help="Histogram bin width in days (default 7)")
     p.add_argument("--max-days", type=int, default=MAX_MATCH_DAYS,
@@ -923,11 +963,15 @@ if __name__ == "__main__":
     hfig.write_html(args.hist_output, include_plotlyjs="cdn")
     print(f"Saved: {args.hist_output}")
 
-    print("Building combined A/B/C figure…")
+    print("Building combined A/B/C/D figure…")
     cfig = build_combined_figure(merged, subjects,
                                  max_days=args.max_days, binsize=args.binsize)
     cfig.write_html(args.combined_output, include_plotlyjs="cdn")
     print(f"Saved: {args.combined_output}")
+    if args.combined_image:
+        # static export for the manuscript (requires the kaleido package)
+        cfig.write_image(args.combined_image, width=1500, scale=2)
+        print(f"Saved: {args.combined_image}")
 
     # per-group gap summary
     group_of = {s["sub"]: s["final_dx"] for s in subjects}
