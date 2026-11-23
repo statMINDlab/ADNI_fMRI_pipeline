@@ -156,10 +156,16 @@ def _list_mode_config(tmp_path: Path) -> tuple:
     return cfg, results
 
 
+def _latest_run(results: Path) -> Path:
+    """Folder of the most recent launcher run (scripts/runs/<date_time>_<pid>/)."""
+    runs = sorted((results / "scripts" / "runs").glob("*"), key=lambda p: p.stat().st_mtime_ns)
+    return runs[-1] if runs else results / "scripts" / "runs" / "none"
+
+
 def _queued_subjects(results: Path) -> list:
-    """Read the subject ids the driver wrote to its job-array input files."""
+    """Read the subject ids the driver wrote to its latest job-array input files."""
     subs = []
-    for f in sorted((results / "scripts").glob("job_array_input_part_*")):
+    for f in sorted(_latest_run(results).glob("job_array_input_part_*")):
         subs += [ln.strip() for ln in f.read_text().splitlines() if ln.strip()]
     return subs
 
@@ -261,7 +267,7 @@ def test_run_fmriprep_sessions_csv_generates_filters(tmp_path: Path, monkeypatch
     assert flt["bold"]["session"] == ["M072", "M084"]
 
     assert _queued_subjects(results) == ["sub-ADNI002S0413"]
-    slurms = list((results / "scripts").glob("fmriprep_array_*.slurm"))
+    slurms = list(_latest_run(results).glob("fmriprep_array_*.slurm"))
     assert slurms, "no array script generated"
     text = slurms[0].read_text()
     assert "--bids-filter-file /filters/${subid}_filter.json" in text
