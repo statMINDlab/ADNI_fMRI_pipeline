@@ -26,7 +26,11 @@
 #   --mem GB             Memory per job in GB (default 32, as in the original runs).
 #                        When given, fMRIPrep is also told to stay 4 GB below it
 #                        (--mem-mb). Use 64 for out-of-memory re-runs.
-#   --dry-run            Build job scripts without loading Apptainer or submitting.
+#   --account NAME       SLURM allocation account written into the job script
+#                        (default: $SLURM_ACCOUNT if set; required on IU clusters).
+#   --dry-run            List what would be written; no job scripts are created.
+#
+# The job script is written but NOT submitted; submit it with: sbatch <job script>
 #
 set -euo pipefail
 
@@ -39,12 +43,13 @@ SESSIONS_CSV=""
 SUBJECTS_CSV_OVERRIDE=""
 IGNORE_DONE=0
 MEM_GB=32
+ACCOUNT="${SLURM_ACCOUNT:-}"
 MEM_MB_ARG=""
 
 usage() {
   echo "Usage: $0 [--config cfg.yaml] [--subjects \"002_S_0413 130_S_1234\"]" >&2
   echo "          [--subject-list FILE] [--sessions-csv FILE] [--subjects-csv FILE]" >&2
-  echo "          [--ignore-done] [--mem GB] [--dry-run]" >&2
+  echo "          [--ignore-done] [--mem GB] [--account NAME] [--dry-run]" >&2
 }
 
 # Normalize a subject token (002_S_0413 | sub-ADNI002S0413 | ADNI002S0413) to
@@ -82,6 +87,10 @@ while [[ $# -gt 0 ]]; do
     --ignore-done)
       IGNORE_DONE=1
       shift 1
+      ;;
+    --account)
+      ACCOUNT="$2"
+      shift 2
       ;;
     --mem)
       MEM_GB="$2"
@@ -283,11 +292,12 @@ for chunk_file in "${split_prefix}"*; do
     mkdir -p "${logdir}/${subid}"
   done
 
-  echo "Submitting fMRIPrep job array part ${part_suffix} with $num_jobs entries..."
+  echo "Writing fMRIPrep job array part ${part_suffix} with $num_jobs entries..."
 
   cat <<EOF > "$job_script"
 #!/bin/bash
 ${SLURM_MAIL_USER:+#SBATCH --mail-user=${SLURM_MAIL_USER}}
+${ACCOUNT:+#SBATCH --account=${ACCOUNT}}
 #SBATCH --job-name=fmriprep_array_${part_suffix}
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -384,4 +394,5 @@ EOF
 
   # 9. Submit job array
 #  sbatch "$job_script"
+  echo "  wrote $job_script (not submitted). Submit with: sbatch $job_script"
 done

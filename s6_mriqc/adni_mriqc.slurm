@@ -13,12 +13,14 @@
   #   - containers.mriqc_image     : Apptainer/Singularity image path for MRIQC
 #
 # Usage:
-#   bash adni_mriqc.slurm [--config /path/to/config.yaml]
+#   bash adni_mriqc.slurm [--config /path/to/config.yaml] [--account NAME]
+#   The job script is written but NOT submitted; submit it with: sbatch <job script>
 
 set -euo pipefail
 
 CONFIG_PATH=""
 DRY_RUN=0
+ACCOUNT="${SLURM_ACCOUNT:-}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -26,17 +28,21 @@ while [[ $# -gt 0 ]]; do
       CONFIG_PATH="$2"
       shift 2
       ;;
+    --account)
+      ACCOUNT="$2"
+      shift 2
+      ;;
     --dry-run)
       DRY_RUN=1
       shift 1
       ;;
     -h|--help)
-      echo "Usage: $0 [--config /path/to/config.yaml] [--dry-run]" >&2
+      echo "Usage: $0 [--config /path/to/config.yaml] [--account NAME] [--dry-run]" >&2
       exit 0
       ;;
     *)
       echo "Unknown argument: $1" >&2
-      echo "Usage: $0 [--config /path/to/config.yaml] [--dry-run]" >&2
+      echo "Usage: $0 [--config /path/to/config.yaml] [--account NAME] [--dry-run]" >&2
       exit 1
       ;;
   esac
@@ -146,6 +152,7 @@ for chunk_file in "${split_prefix}"*; do
   cat <<EOF > "$job_script"
 #!/bin/bash
 ${SLURM_MAIL_USER:+#SBATCH --mail-user=${SLURM_MAIL_USER}}
+${ACCOUNT:+#SBATCH --account=${ACCOUNT}}
 #SBATCH --job-name=mriqc_array_${part_suffix}
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -208,5 +215,6 @@ EOF
 
   # 9. Submit job array
 #  sbatch "$job_script"
+  echo "  wrote $job_script (not submitted). Submit with: sbatch $job_script"
 done
 
