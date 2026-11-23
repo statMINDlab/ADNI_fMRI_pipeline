@@ -49,7 +49,7 @@ def main():
     m = m[m["Subject_ID"] != "Subject_ID"].copy()  # stray repeated header rows
 
     m["participant_id"] = "sub-ADNI" + m["Subject_ID"].str.replace("_", "", regex=False)
-    m["ses_id"] = [session_label(n, v) for n, v in zip(m["NIfTI_path"], m["VISCODE"])]
+    m["ses_id"] = [session_label(n, v) for n, v in zip(m["NIfTI_path"], m["VISCODE"], strict=False)]
 
     manu = m["json_Manufacturer"].copy()
     dicom = m["dicom_Manufacturer"].astype(str).str.upper()

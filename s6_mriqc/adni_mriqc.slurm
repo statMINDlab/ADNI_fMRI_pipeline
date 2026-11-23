@@ -127,7 +127,7 @@ done < <(tail -n +2 "$csv_path")
 # 5. Write job array input file
 # Each launcher run gets its own folder, so a new run never overwrites the subject
 # list that a still-pending array reads at task start.
-rundir="${sdir}/runs/$(date +%Y%m%d_%H%M%S)"
+rundir="${sdir}/runs/$(date +%Y%m%d_%H%M%S)_$$"
 mkdir -p "$rundir"
 split_prefix="${rundir}/job_array_input_part_" # Split input into chunks of 499 (SLURM max is 500)
 printf "%s\n" "${pairs[@]}" | split -l 499 - "$split_prefix"

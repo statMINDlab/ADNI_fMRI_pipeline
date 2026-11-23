@@ -64,7 +64,7 @@ def plot_iqm_ridges(
     if thresholds is None:
         thresholds = {}
     elif not isinstance(thresholds, dict):
-        thresholds = dict(zip(iqms, thresholds))
+        thresholds = dict(zip(iqms, thresholds, strict=False))
 
     present = list(df[by].dropna().unique())
     if order is not None:
@@ -81,7 +81,7 @@ def plot_iqm_ridges(
     if hue is not None:
         hue_levels = hue_order or sorted(df[hue].dropna().unique(), key=str)
         default = [(.08, .45, .8), (.8, .34, .44), (.35, .6, .3), (.5, .5, .5)]
-        hue_colors = hue_colors or {l: default[i % 4] for i, l in enumerate(hue_levels)}
+        hue_colors = hue_colors or {lv: default[i % 4] for i, lv in enumerate(hue_levels)}
 
     fig_w = panel_width * len(iqms) + 0.8 + ((0.9 if hue is not None else 0.6) if show_n else 0)
     fig_h = row_height * n_sites + 1.4
@@ -92,7 +92,7 @@ def plot_iqm_ridges(
                         bottom=0.45 / fig_h, top=1 - top_in / fig_h, wspace=0.15)
     axes = np.atleast_1d(axes)
 
-    for ax, col, lab in zip(axes, iqms, labels):
+    for ax, col, lab in zip(axes, iqms, labels, strict=False):
         vals = df[col].dropna().to_numpy(dtype=float)
         if vals.size == 0:
             ax.set_title(lab, fontsize=title_fontsize, fontweight='bold')
@@ -112,7 +112,7 @@ def plot_iqm_ridges(
         grid = np.linspace(lo, hi, n_grid)
 
         # draw top group first so lower ridges sit in front (joypy style)
-        for k, (site, base, c) in enumerate(zip(sites, baselines, colors)):
+        for k, (site, base, c) in enumerate(zip(sites, baselines, colors, strict=False)):
             sub = df.loc[df[by] == site]
             ax.axhline(base, color=c if hue is None else '0.6', lw=0.5, alpha=0.6, zorder=k)
             layers = ([(None, sub, c, alpha, 'white')] if hue is None else
@@ -137,7 +137,7 @@ def plot_iqm_ridges(
                 ax.plot(grid, y, color=edge, lw=0.6 if hue is None else 0.9, zorder=k)
 
         if isinstance(thr, dict):   # one cutoff per group: short dashed segment on that ridge
-            for site, base in zip(sites, baselines):
+            for site, base in zip(sites, baselines, strict=False):
                 v = thr.get(site)
                 if v is not None and np.isfinite(v):
                     ax.plot([v, v], [base, base + overlap], color='black', ls='--', lw=1,
@@ -166,14 +166,14 @@ def plot_iqm_ridges(
     if hue is not None:
         from matplotlib.patches import Patch
         from matplotlib.transforms import blended_transform_factory
-        handles = [Patch(facecolor=hue_colors[l], alpha=alpha, label=str(l)) for l in hue_levels]
+        handles = [Patch(facecolor=hue_colors[lv], alpha=alpha, label=str(lv)) for lv in hue_levels]
         fig.legend(handles=handles, loc='upper right', ncol=len(hue_levels), frameon=False,
                    fontsize=title_fontsize - 2, bbox_to_anchor=(1 - 0.1 / fig_w, 1 - 0.1 / fig_h))
         if show_n:
             tr = blended_transform_factory(axes[-1].transAxes, axes[-1].transData)
-            for site, base in zip(sites, baselines):
+            for site, base in zip(sites, baselines, strict=False):
                 sub = df.loc[df[by] == site, hue]
-                txt = ' | '.join(str((sub == l).sum()) for l in hue_levels)
+                txt = ' | '.join(str((sub == lv).sum()) for lv in hue_levels)
                 axes[-1].text(1.04, base + 0.15, f"n = {txt}", transform=tr, ha='left',
                               va='bottom', fontsize=site_fontsize, color='0.3', clip_on=False)
 
@@ -182,7 +182,7 @@ def plot_iqm_ridges(
         # curve height says nothing about how many sessions it represents)
         from matplotlib.transforms import blended_transform_factory
         tr = blended_transform_factory(axes[-1].transAxes, axes[-1].transData)
-        for site, base in zip(sites, baselines):
+        for site, base in zip(sites, baselines, strict=False):
             n = int((df[by] == site).sum())
             axes[-1].text(1.04, base + 0.15, f"n = {n}", transform=tr, ha='left',
                           va='bottom', fontsize=site_fontsize, color='0.3', clip_on=False)
@@ -231,7 +231,7 @@ def plot_retention(
                         top=1 - (0.6 if title else 0.25) / fig_h, bottom=0.45 / fig_h,
                         hspace=0.35)
 
-    for ax, (col, cats), lab in zip(axes, counts, labels):
+    for ax, (col, cats), lab in zip(axes, counts, labels, strict=False):
         n_tot = np.array([(df[col] == c).sum() for c in cats])
         n_ret = np.array([((df[col] == c) & (df[status] == retained)).sum() for c in cats])
         pct = 100 * n_ret / np.maximum(n_tot, 1)
@@ -242,7 +242,7 @@ def plot_retention(
         ax.set_yticks(y)
         ax.set_yticklabels([str(c) for c in cats], fontsize=fontsize)
         ax.tick_params(axis='y', length=0)
-        for yi, r, t, p in zip(y, n_ret, n_tot, pct):
+        for yi, r, t, p in zip(y, n_ret, n_tot, pct, strict=False):
             ax.text(101, yi, f"{p:.0f}%  ({r}/{t})", va='center', fontsize=fontsize - 1,
                     color='0.25', clip_on=False)
         ax.set_title(lab, loc='left', fontsize=fontsize + 2, fontweight='bold', pad=3)
