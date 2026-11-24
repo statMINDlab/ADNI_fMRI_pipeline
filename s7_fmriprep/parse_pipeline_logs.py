@@ -60,7 +60,9 @@ VERSION_RE = re.compile(r"Running (fMRIPrep|MRIQC) (?:version )?v?(\S+)|(fMRIPre
 PATTERNS = [
     (r"No BOLD found on disk for \S+\. Skipping", "Re-run skipped: no BOLD on disk"),
     (r"TIME LIMIT|DUE TO TIME LIMIT", "Resources: walltime exceeded"),
-    (r"MemoryError|Cannot allocate memory|out of memory|oom-kill|OOM", "Resources: out of memory"),
+    # "OOM" must be a separate upper-case word: case-insensitive it also matched
+    # "zoom"/"get_zooms" in tracebacks and inflated this category.
+    (r"MemoryError|Cannot allocate memory|out of memory|oom-kill|OUT_OF_MEMORY|(?-i:\bOOM\b)", "Resources: out of memory"),
     (r"a valid license file is required for FreeSurfer|license\.txt'", "FreeSurfer: license"),
     (r"recon-all .*exited with ERRORS|recon-all.*(failed|error)|ERROR: .*recon-all", "FreeSurfer: recon-all failed"),
     (r"Fieldmap-less.*PhaseEncodingDirection|PhaseEncodingDirection.*(not found|absent|missing)", "SDC: PhaseEncodingDirection missing"),
