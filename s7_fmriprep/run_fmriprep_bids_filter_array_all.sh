@@ -343,19 +343,29 @@ donefile="${donedir}/\${subid}.done"
 # so fMRIPrep only processes the requested sessions for this subject.
 # fMRIPrep 25.x with --subject-anatomical-reference sessionwise builds one workflow
 # per session and aborts the whole subject if any selected session lacks a BOLD
-# ("No BOLD images found") or a T1w ('No "t1w" images found'). Restrict to sessions
-# that have both; sessions without a T1w are excluded at Step 5 anyway.
+# ("No BOLD images found"), a T1w ('No "t1w" images found') or has a BOLD that is
+# not 4D. Restrict to sessions with a 4D BOLD and a T1w; the others are excluded at
+# Step 5 anyway.
 ses_labels=""
 ses_bold=0
 for sesdir in ${idir}/\${subid}/ses-*; do
   ls "\$sesdir"/func/*_bold.nii* >/dev/null 2>&1 || continue
   ses_bold=\$((ses_bold + 1))
+  # A BOLD that is not 4D (e.g. a failed conversion stacked into one 3D volume)
+  # also aborts the whole subject; NIfTI dim[0] is the int16 at byte 40.
+  bad_dim=0
+  for bf in "\$sesdir"/func/*_bold.nii*; do
+    case "\$bf" in *.gz) d0=\$(gzip -dc "\$bf" 2>/dev/null | head -c 42 | tail -c 2 | od -An -tu2 | tr -d ' ') ;;
+                    *)    d0=\$(head -c 42 "\$bf" | tail -c 2 | od -An -tu2 | tr -d ' ') ;; esac
+    [ "\$d0" = "4" ] || bad_dim=1
+  done
+  [ "\$bad_dim" -eq 0 ] || { echo "Skipping \$(basename "\$sesdir"): BOLD is not 4D"; continue; }
   ls "\$sesdir"/anat/*_T1w.nii* >/dev/null 2>&1 || { echo "Skipping \$(basename "\$sesdir"): BOLD but no T1w"; continue; }
   ses_labels="\${ses_labels} \$(basename "\$sesdir" | sed 's/^ses-//')"
 done
 ses_labels="\${ses_labels# }"
 ses_all=\$(ls -d ${idir}/\${subid}/ses-* 2>/dev/null | wc -l)
-echo "Sessions with BOLD and T1w: \${ses_labels:-none} (\${ses_bold} with BOLD, of \${ses_all} session folders)"
+echo "Sessions with 4D BOLD and T1w: \${ses_labels:-none} (\${ses_bold} with BOLD, of \${ses_all} session folders)"
 if [ -z "\${ses_labels}" ]; then
   echo "No session with both BOLD and T1w for \${subid}; nothing to run."
   exit 3
