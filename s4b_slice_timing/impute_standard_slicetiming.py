@@ -7,7 +7,8 @@ Scans with no (or an ambiguous) NFQ row are left without SliceTiming, and fMRIPr
 then skips slice-timing correction for them. In ADNI the Philips rs-fMRI protocol is
 fixed, so this script:
 
-1. builds a template from the scans Step 4b *did* write (status "written"), grouped
+1. builds a template from the scans Step 4b *did* write with the standard
+   acquisition order (status "written"; flagged scans are left out), grouped
    by number of slices and TR (rounded to 0.1 s), and checks that the scans in each
    group share one timing vector (max deviation <= --max-dev-s, default 0.03 s; at least
    --min-n scans, default 10);
@@ -47,13 +48,19 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-dev-s", type=float, default=0.03,
                     help="max deviation (s) of any scan from the group median (default 0.03)")
+    ap.add_argument("--include-flagged", action="store_true",
+                    help="also build templates from scans Step 4b flagged as non-standard order")
     ap.add_argument("--min-n", type=int, default=10,
                     help="minimum scans in a group for it to be used as a template (default 10)")
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
 
     rep = pd.read_csv(a.report, sep="\t", dtype=str)
-    written = rep[rep.status.isin(["written", "written_flagged"])]
+    # Templates come only from scans with the standard acquisition order. Scans Step 4b
+    # flagged (non-standard order, e.g. a different interleave step) have correct
+    # timing of their own but would make the group median meaningless.
+    src = ["written", "written_flagged"] if a.include_flagged else ["written"]
+    written = rep[rep.status.isin(src)]
     groups = {}
     for jp in written.json_path:
         p = Path(jp)
