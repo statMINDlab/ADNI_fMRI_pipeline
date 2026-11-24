@@ -342,15 +342,25 @@ donefile="${donedir}/\${subid}.done"
 # Use a per-subject BIDS filter if one was generated (--sessions-csv runs),
 # so fMRIPrep only processes the requested sessions for this subject.
 # fMRIPrep 25.x with --subject-anatomical-reference sessionwise builds one workflow
-# per session and aborts the whole subject ("No BOLD images found") if any session
-# has no BOLD (e.g. an anatomy-only visit). Restrict to sessions that have BOLD.
-ses_labels=\$(ls ${idir}/\${subid}/ses-*/func/*_bold.nii* 2>/dev/null | sed -E 's#.*/ses-([^/]+)/func/.*#\1#' | sort -u | tr '\n' ' ')
+# per session and aborts the whole subject if any selected session lacks a BOLD
+# ("No BOLD images found") or a T1w ('No "t1w" images found'). Restrict to sessions
+# that have both; sessions without a T1w are excluded at Step 5 anyway.
+ses_labels=""
+ses_bold=0
+for sesdir in ${idir}/\${subid}/ses-*; do
+  ls "\$sesdir"/func/*_bold.nii* >/dev/null 2>&1 || continue
+  ses_bold=\$((ses_bold + 1))
+  ls "\$sesdir"/anat/*_T1w.nii* >/dev/null 2>&1 || { echo "Skipping \$(basename "\$sesdir"): BOLD but no T1w"; continue; }
+  ses_labels="\${ses_labels} \$(basename "\$sesdir" | sed 's/^ses-//')"
+done
+ses_labels="\${ses_labels# }"
 ses_all=\$(ls -d ${idir}/\${subid}/ses-* 2>/dev/null | wc -l)
-echo "Sessions with BOLD: \${ses_labels:-none} (of \${ses_all} session folders)"
-session_arg=""
-if [ -n "\${ses_labels// /}" ]; then
-  session_arg="--session-label \${ses_labels}"
+echo "Sessions with BOLD and T1w: \${ses_labels:-none} (\${ses_bold} with BOLD, of \${ses_all} session folders)"
+if [ -z "\${ses_labels}" ]; then
+  echo "No session with both BOLD and T1w for \${subid}; nothing to run."
+  exit 3
 fi
+session_arg="--session-label \${ses_labels}"
 bids_filter_arg=""
 if [ -f "${filterdir}/\${subid}_filter.json" ]; then
   bids_filter_arg="--bids-filter-file /filters/\${subid}_filter.json"
