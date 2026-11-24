@@ -23,6 +23,9 @@
 #   --subjects-csv FILE  Use FILE instead of paths.fmriprep_heuristics_csv.
 #   --ignore-done        Do not skip subjects that already have a .done marker
 #                        (use this to re-run subjects, e.g. after SliceTiming injection).
+#   --no-syn             Do not pass --force syn-sdc (no fieldmap-less distortion
+#                        correction), as in the original rerun_nosyn_* runs. For BOLD
+#                        sidecars without PhaseEncodingDirection / readout timing.
 #   --mem GB             Memory per job in GB (default 32, as in the original runs).
 #                        When given, fMRIPrep is also told to stay 4 GB below it
 #                        (--mem-mb). Use 64 for out-of-memory re-runs.
@@ -45,11 +48,12 @@ IGNORE_DONE=0
 MEM_GB=32
 ACCOUNT="${SLURM_ACCOUNT:-}"
 MEM_MB_ARG=""
+SYN_ARG="--force syn-sdc"
 
 usage() {
   echo "Usage: $0 [--config cfg.yaml] [--subjects \"002_S_0413 130_S_1234\"]" >&2
   echo "          [--subject-list FILE] [--sessions-csv FILE] [--subjects-csv FILE]" >&2
-  echo "          [--ignore-done] [--mem GB] [--account NAME] [--dry-run]" >&2
+  echo "          [--ignore-done] [--no-syn] [--mem GB] [--account NAME] [--dry-run]" >&2
 }
 
 # Normalize a subject token (002_S_0413 | sub-ADNI002S0413 | ADNI002S0413) to
@@ -91,6 +95,10 @@ while [[ $# -gt 0 ]]; do
     --account)
       ACCOUNT="$2"
       shift 2
+      ;;
+    --no-syn)
+      SYN_ARG=""
+      shift
       ;;
     --mem)
       MEM_GB="$2"
@@ -394,7 +402,7 @@ apptainer run \\
   --participant-label \${subid} \\
   \${session_arg} \\
   \${bids_filter_arg} \\
-  --force syn-sdc \\
+  ${SYN_ARG} \\
   --ignore fieldmaps \\
   --subject-anatomical-reference sessionwise \\
   --output-spaces MNI152NLin6Asym:res-2 MNI152NLin2009cAsym fsnative \\
