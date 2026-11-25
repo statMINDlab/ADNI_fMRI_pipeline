@@ -68,6 +68,12 @@ Once you are successfully logged in, the home page will look like this.
 <img src="screenshots/ADNI_step2.10.png" width="800"/>
 </div>
 
+> **ADNI GO T1w images.** For ADNI GO, Clinica (Step 4) converts ADNI's
+> *pre-processed* T1w images, not the original MPRAGE acquisitions. If the
+> collection contains only original images, ADNI GO sessions have no T1w after
+> conversion and are dropped at Step 5 (all 55 ADNI GO sessions in our download).
+> To include ADNI GO, add the pre-processed T1w images to the collection as well.
+
 **2.11.)** Then click on Add to Collection
 
 <div>
