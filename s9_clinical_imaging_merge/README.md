@@ -91,3 +91,17 @@ python s9_clinical_imaging_merge/adni_swimlane_clinical.py \
 Useful knobs: `--max-days` (matching window, default 180) and `--binsize`
 (histogram bin width in days, default 7). The console also prints per-group gap
 statistics (median / p75 / p95 / max, % same-day, % within one week).
+
+## Session-level manifest
+
+`build_session_manifest.py` writes one row per downloaded rs-fMRI session: the
+stage at which it left the pipeline (the same sequential stages as Table 4) and
+why, acquisition details, provenance flags (`tr_corrected`,
+`slice_timing_source` = `dicom` / `nfq_table` / `imputed_standard` / `none`,
+`sdc` = `syn` / `none`), MRIQC outlier flags, motion and Euler values, and the
+diagnosis at the nearest DXSUM visit with its distance from the scan in days.
+See the script's docstring for the command. It prints the stage cascade, which
+should match Table 4.
+
+The manifest contains ADNI identifiers and clinical data: keep it with the ADNI
+data, never in version control (`session_manifest*.csv` is git-ignored).
