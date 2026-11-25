@@ -23,6 +23,10 @@
 #   --subjects-csv FILE  Use FILE instead of paths.fmriprep_heuristics_csv.
 #   --ignore-done        Do not skip subjects that already have a .done marker
 #                        (use this to re-run subjects, e.g. after SliceTiming injection).
+#   --exclude-sessions F TSV of <sub-...>\t<ses-...> pairs to leave out (e.g. a
+#                        session whose T1w fails FreeSurfer's Talairach step, which
+#                        in sessionwise mode aborts the subject's other sessions).
+#                        Copied into the run folder with the job script.
 #   --no-syn             Do not pass --force syn-sdc (no fieldmap-less distortion
 #                        correction), as in the original rerun_nosyn_* runs. For BOLD
 #                        sidecars without PhaseEncodingDirection / readout timing.
@@ -49,11 +53,12 @@ MEM_GB=32
 ACCOUNT="${SLURM_ACCOUNT:-}"
 MEM_MB_ARG=""
 SYN_ARG="--force syn-sdc"
+EXCLUDE_TSV=""
 
 usage() {
   echo "Usage: $0 [--config cfg.yaml] [--subjects \"002_S_0413 130_S_1234\"]" >&2
   echo "          [--subject-list FILE] [--sessions-csv FILE] [--subjects-csv FILE]" >&2
-  echo "          [--ignore-done] [--no-syn] [--mem GB] [--account NAME] [--dry-run]" >&2
+  echo "          [--ignore-done] [--exclude-sessions TSV] [--no-syn] [--mem GB] [--account NAME] [--dry-run]" >&2
 }
 
 # Normalize a subject token (002_S_0413 | sub-ADNI002S0413 | ADNI002S0413) to
@@ -94,6 +99,11 @@ while [[ $# -gt 0 ]]; do
       ;;
     --account)
       ACCOUNT="$2"
+      shift 2
+      ;;
+    --exclude-sessions)
+      EXCLUDE_TSV="$2"
+      [ -f "$EXCLUDE_TSV" ] || { echo "--exclude-sessions: $EXCLUDE_TSV not found" >&2; exit 1; }
       shift 2
       ;;
     --no-syn)
@@ -282,6 +292,12 @@ echo "  ${#pairs[@]} subject(s) queued."
 # list that a still-pending array reads at task start.
 rundir="${sdir}/runs/$(date +%Y%m%d_%H%M%S)_$$"
 mkdir -p "$rundir"
+excl_file=""
+if [ -n "$EXCLUDE_TSV" ]; then
+  excl_file="${rundir}/excluded_sessions.tsv"
+  tr -d '\r' < "$EXCLUDE_TSV" > "$excl_file"
+  echo "Excluding $(grep -c . "$excl_file") subject/session pair(s) listed in $EXCLUDE_TSV"
+fi
 split_prefix="${rundir}/job_array_input_part_" # Split input into chunks of 499 (SLURM max is 500)
 printf "%s\n" "${pairs[@]}" | split -l 499 - "$split_prefix"
 
@@ -359,6 +375,9 @@ ses_bold=0
 for sesdir in ${idir}/\${subid}/ses-*; do
   ls "\$sesdir"/func/*_bold.nii* >/dev/null 2>&1 || continue
   ses_bold=\$((ses_bold + 1))
+  if [ -n "${excl_file}" ] && awk -F'\t' -v a="\${subid}" -v b="\$(basename "\$sesdir")" '\$1==a && \$2==b {f=1} END {exit !f}' "${excl_file}"; then
+    echo "Skipping \$(basename "\$sesdir"): listed in excluded_sessions.tsv"; continue
+  fi
   # A BOLD that is not 4D (e.g. a failed conversion stacked into one 3D volume)
   # also aborts the whole subject; NIfTI dim[0] is the int16 at byte 40.
   bad_dim=0
