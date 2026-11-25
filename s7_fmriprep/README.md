@@ -85,15 +85,76 @@ subject, the driver runs `make_bids_filters.py` to write a fMRIPrep
 `--bids-filter-file` (into `<results>/scripts/filters/<subid>_filter.json`) that
 restricts BOLD **and** anatomy to the listed sessions, so fMRIPrep processes only
 those sessions instead of the whole subject (`bl` → `ses-M000`, `m72` →
-`ses-M072`). fMRIPrep has no `--session-label`, so this filter file is the
-supported way to scope a run to specific sessions.
+`ses-M072`). (Independently of this filter, every job also passes
+`--session-label` with the sessions that can be processed; see 7.3.)
 
 Because anatomy is filtered to the same sessions, each listed session must have
 its own T1w (true for the ADNI acquisitions, where T1w is collected each visit).
 `make_bids_filters.py` can also be run on its own to inspect the filters it would
 generate.
 
-## 7.2) Error analysis and reruns
+## 7.2) What each job checks before running fMRIPrep
+
+The pipeline runs fMRIPrep with `--subject-anatomical-reference sessionwise`. In
+this mode fMRIPrep 25.x builds one workflow per session, and **one session that
+cannot be processed stops all of the participant's sessions**. Each job script
+therefore looks at the participant's session folders when the task starts and
+passes fMRIPrep only the sessions that have:
+
+1. a BOLD image (`func/*_bold.nii*`; an empty `func/` folder counts as none),
+2. a T1w image (`anat/*_T1w.nii*`), and
+3. a 4D BOLD (NIfTI `dim[0] == 4`; failed conversions can stack every slice into
+   one 3D volume),
+
+and are not listed in `--exclude-sessions`. These sessions go to fMRIPrep as
+`--session-label`. Every skipped session, and the reason, is written to the job
+log (`Skipping ses-…: …`, then `Sessions with 4D BOLD and T1w: …`). If no session
+qualifies, the task exits with code 3 without starting fMRIPrep. Sessions skipped
+for reasons 1–3 are excluded at Step 5 anyway, so the processed set matches the
+inclusion rules.
+
+Without these checks, the failures show up as `No BOLD images found` (1),
+`No "t1w" images found` (2), or a `TypeError: sequence item 2: expected str
+instance, NoneType found` in `init_bold_fit_wf` (3).
+
+## 7.3) Options for re-runs
+
+| Option | Use |
+|---|---|
+| `--subject-list FILE` / `--subjects "…"` | Run only these subjects (whole subjects; ADNI ids or BIDS labels). |
+| `--ignore-done` | Re-run subjects that already have a `.done` marker. |
+| `--exclude-sessions TSV` | Leave out `sub-…<TAB>ses-…` pairs, e.g. a session whose T1w fails FreeSurfer's Talairach step (`mpr2mni305 failed`, `talairach_afd … FAILED`). The TSV is copied into the run folder. |
+| `--no-syn` | Drop `--force syn-sdc` (no fieldmap-less distortion correction) for BOLD sidecars without `PhaseEncodingDirection` or readout timing. All other flags are unchanged. |
+| `--mem GB` | Memory per job (default 32); also sets fMRIPrep's `--mem-mb` to 4 GB less. |
+| `--account NAME` | SLURM account written into the job script (default `$SLURM_ACCOUNT`). |
+| `--dry-run` | Show what would be written; no job scripts are created. |
+
+Each launcher run writes its subject list and job script to its own folder,
+`<results>/scripts/runs/<date_time>_<pid>/`, and prints the path; nothing is
+submitted until you run `sbatch` on it. Running the launcher again never touches
+the files that an already-queued array reads.
+
+**Before re-running into an existing derivatives folder:** each task deletes the
+subject's previous derivatives and FreeSurfer folder before it starts. To keep
+the current results while testing a fix, point `fmriprep.output_dir` and
+`paths.fmriprep_results_root` at a separate folder (a small copy of the config is
+enough) and move recovered subjects over after checking them.
+
+A typical recovery round:
+
+```bash
+# subjects whose latest attempt failed, from the parsed logs
+python s7_fmriprep/parse_pipeline_logs.py <results>/scripts/logs --out-prefix logs
+# build a list (IDs: keep outside git), then
+bash s7_fmriprep/run_fmriprep_bids_filter_array_all.sh --config config/recovery.yaml \
+     --subject-list rerun.txt --ignore-done [--exclude-sessions talairach.tsv] [--no-syn] [--mem 64]
+sbatch <path printed by the launcher>
+```
+
+Do not put the same subject in two arrays that may run at the same time: both
+write to the same subject folder.
+
+## 7.4) Error analysis and reruns
 
 Large-scale fMRIPrep runs often fail for a subset of subjects due to missing data, resource limits, or configuration issues. This repository includes utilities to help with that loop:
 
@@ -126,6 +187,11 @@ You can then generate a rerun job array targeting only those subjects.
       python s7_fmriprep/classify_fmriprep_drops.py --postmriqc postmriqc.tsv \
           --fmriprep s8_final_qc/motion_summary.tsv --deriv <fmriprep derivatives> \
           --log-subjects fmriprep_logs_subjects.tsv
+
+The log parser's failure categories match on the log text. Its out-of-memory
+category requires a separate upper-case `OOM` (or `MemoryError`, `oom-kill`,
+`OUT_OF_MEMORY`); fMRIPrep logs contain words such as `RegridToZooms` that an
+unanchored, case-insensitive `oom` would match.
 
 Note: `fmriprep_error_report.py` (used by the re-run helper above) scans crash files as
 well as logs; for per-subject outcome and failure counts that include re-runs, use
