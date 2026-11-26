@@ -15,7 +15,7 @@
 
 # Required paths (set these to your project/cluster locations)
 ADNI_BASE="${ADNI_BASE:-/path/to/ADNI}"                 # e.g. /data/adni
-REPO_ROOT="${REPO_ROOT:-/path/to/ADNI_fMRI_protocol}"   # path to repo root (contains env/env_clinica.yml)
+REPO_ROOT="${REPO_ROOT:-/path/to/ADNI_fMRI_pipeline}"   # path to repo root (contains env/env_clinica.yml)
 CONFIG_PATH="${CONFIG_PATH:-${REPO_ROOT}/config/config_adni.yaml}"   # pipeline YAML config (allows multiple configs)
 
 # Path to clinica conda environment (prefix)
@@ -216,6 +216,6 @@ cat <<EOF
 
 Derived directories were read from config and ensured to exist.
 Use config with:
-  ADNI_fMRI_protocol_some-script.sh --config "\$CONFIG_PATH"
+  ADNI_fMRI_pipeline_some-script.sh --config "\$CONFIG_PATH"
 
 EOF
