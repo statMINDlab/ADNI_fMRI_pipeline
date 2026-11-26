@@ -14,9 +14,13 @@ pandas
 pydicom
 nibabel
 tqdm
+scipy
+statsmodels   # paper/table_s7_exclusion_regression.py
+tabulate      # Markdown output of the paper/ tables
 
 # Plotting / notebooks
 plotly
+matplotlib
 ipython
 
 # Config / YAML

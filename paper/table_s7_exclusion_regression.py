@@ -1,0 +1,92 @@
+#!/usr/bin/env python
+"""Supplementary Table S7: logistic regression of session exclusion (any stage)
+on diagnosis at the imaging visit, acquisition, age and sex, with standard
+errors clustered by participant.
+
+Sessions without a diagnosis (manifest column --dx-column), acquisition, age or
+sex are left out; the caption reports the number of sessions and participants
+used.
+
+    python paper/table_s7_exclusion_regression.py --manifest session_manifest.csv \\
+        --ptdemog PTDEMOG.csv --out-dir paper_out
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import statsmodels.formula.api as smf
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import load_manifest, np, pd, write_table  # noqa: E402
+from table5_demographics import demographics  # noqa: E402
+
+TERMS = {
+    "Intercept": "Intercept (CN, Siemens single-band, male, mean age)",
+    "C(dx, Treatment('CN'))[T.AD]": "Diagnosis: AD (vs. CN)",
+    "C(dx, Treatment('CN'))[T.MCI]": "Diagnosis: MCI (vs. CN)",
+    "C(acq, Treatment('Siemens single-band'))[T.GE]": "Acquisition: GE (vs. Siemens single-band)",
+    "C(acq, Treatment('Siemens single-band'))[T.Philips]": "Acquisition: Philips (vs. Siemens single-band)",
+    "C(acq, Treatment('Siemens single-band'))[T.Siemens multiband]":
+        "Acquisition: Siemens multiband (vs. Siemens single-band)",
+    "age10": "Age (per 10 years)",
+    "female": "Female (vs. male)",
+}
+
+
+def acquisition(row) -> str | float:
+    if row["tr_group"] == "multiband":
+        return "Siemens multiband"
+    if row["manufacturer"] == "Siemens":
+        return "Siemens single-band"
+    return row["manufacturer"] if row["manufacturer"] in ("GE", "Philips") else np.nan
+
+
+def fmt_p(p):
+    return "< 0.001" if p < 0.001 else f"{p:.3f}"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--ptdemog", required=True)
+    ap.add_argument("--dx-column", default="diagnosis_nearest")
+    ap.add_argument("--age-center", type=float, default=None,
+                    help="centre age at this value in years (default: the sample mean)")
+    ap.add_argument("--out-dir", required=True, type=Path)
+    a = ap.parse_args(argv)
+
+    m = load_manifest(a.manifest)
+    m = m.merge(demographics(a.ptdemog), on="Subject_ID", how="left")
+    dob = pd.to_datetime(dict(year=m["dob_year"], month=m["dob_month"].fillna(7), day=15), errors="coerce")
+    d = pd.DataFrame({
+        "excluded": (m["status"] == "excluded").astype(int),
+        "dx": m[a.dx_column],
+        "acq": m.apply(acquisition, axis=1),
+        "age10": (m["scan_date"] - dob).dt.days / 3652.5,
+        "female": (m["sex"] == 2).astype(float).where(m["sex"].isin([1, 2])),
+        "sub": m["sub"],
+    }).dropna()
+    centre = d["age10"].mean() * 10 if a.age_center is None else a.age_center
+    d["age10"] = d["age10"] - centre / 10
+    fit = smf.logit("excluded ~ C(dx, Treatment('CN')) + C(acq, Treatment('Siemens single-band')) + age10 + female",
+                    data=d).fit(disp=False, cov_type="cluster",
+                                cov_kwds={"groups": pd.factorize(d["sub"])[0]})
+    ci = np.exp(fit.conf_int())
+    t = pd.DataFrame({
+        "Odds ratio": np.exp(fit.params).map(lambda v: f"{v:.2f}"),
+        "95% CI": [f"{lo:.2f}–{hi:.2f}" for lo, hi in ci.values],
+        "p": fit.pvalues.map(fmt_p),
+    })
+    t.index = [TERMS.get(i, i) for i in t.index]
+    t.index.name = "Term"
+    print(f"{len(d):,} sessions, {d['sub'].nunique():,} participants "
+          f"(left out for missing covariates: {len(m) - len(d)})")
+    write_table(t, a.out_dir, "table_s7_exclusion_regression")
+    print(t.to_string())
+
+
+if __name__ == "__main__":
+    main()
