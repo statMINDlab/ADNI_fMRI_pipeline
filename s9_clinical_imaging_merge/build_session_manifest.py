@@ -7,7 +7,7 @@ flags a user needs to model or exclude it:
 
   * identifiers and acquisition: sub, ses, Subject_ID, VISCODE, Image_ID, site,
     ADNI phase, scan date, manufacturer, scanner model, acquisition stratum,
-    TR (as used by the pipeline) and the DICOM TR, flip angle;
+    TR (as used by the pipeline) and the DICOM TR, flip angle, number of volumes;
   * provenance flags: ``tr_corrected`` (TR set from the DICOM header by
     s4_clinica/fix_tr_from_dicom.py), ``slice_timing_source`` (``dicom`` for
     Siemens/GE, ``nfq_table`` / ``imputed_standard`` / ``none`` for Philips),
@@ -103,11 +103,18 @@ def load_mastersheet(path) -> pd.DataFrame:
         "phase": m.get("Visit", pd.Series(index=m.index, dtype=object)).map(phase_from_visit),
         "scan_date": pd.to_datetime(m.get("Scan_Date"), errors="coerce"),
         "scanner_model": m.get("json_ManufacturersModelName"),
+        "manufacturer": m.get("json_Manufacturer", pd.Series(index=m.index, dtype=object)).fillna(
+            m.get("dicom_Manufacturer", pd.Series(index=m.index, dtype=object)).astype(str).str.split().str[0]
+            .str.title().replace({"Ge": "GE", "Nan": np.nan})),
         "TR": pd.to_numeric(m.get("json_RepetitionTime"), errors="coerce"),
         "TR_dicom": pd.to_numeric(m.get("dicom_RepetitionTime"), errors="coerce") / 1000.0,
         "flip_angle": pd.to_numeric(m.get("json_FlipAngle"), errors="coerce"),
+        "n_volumes_nifti": m.get("nifti_dim", pd.Series(index=m.index, dtype=object)).astype(str)
+            .str.extract(r"^\[?\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*(\d+)")[0].astype(float),
         "bold_json": m["NIfTI_path"].astype(str).str.replace(r"\.nii(\.gz)?$", ".json", regex=True),
     })
+    # the JSON TR is what the pipeline used; fall back to the DICOM TR for sessions without a JSON
+    out["TR"] = out["TR"].fillna(out["TR_dicom"])
     return out.drop_duplicates(["sub", "ses"])
 
 
@@ -167,17 +174,19 @@ def match_dx(df: pd.DataFrame, dxsum_path, max_days: int) -> pd.DataFrame:
     dx = dx.dropna(subset=["EXAMDATE", "DIAGNOSIS"])
     dx = dx[dx["DIAGNOSIS"].isin(DX_CODES)]
     groups = {k: g for k, g in dx.groupby("PTID")}
-    grp, days = [], []
+    grp, days, near = [], [], []
     for ptid, date in zip(df["Subject_ID"], df["scan_date"], strict=True):
         g = groups.get(ptid)
         if g is None or pd.isna(date):
-            grp.append(np.nan); days.append(np.nan); continue
+            grp.append(np.nan); days.append(np.nan); near.append(np.nan); continue
         diff = (g["EXAMDATE"] - date).dt.days
         i = diff.abs().idxmin()
         d = int(diff.loc[i])
         days.append(d)
-        grp.append(DX_CODES[int(g.loc[i, "DIAGNOSIS"])] if abs(d) <= max_days else np.nan)
-    df["diagnosis"] = grp
+        near.append(DX_CODES[int(g.loc[i, "DIAGNOSIS"])])
+        grp.append(near[-1] if abs(d) <= max_days else np.nan)
+    df["diagnosis"] = grp            # nearest DXSUM visit within --dx-window days
+    df["diagnosis_nearest"] = near   # nearest DXSUM visit, any distance
     df["dx_days_from_scan"] = days
     return df
 
@@ -203,7 +212,14 @@ def main(argv=None):
     df = load_mastersheet(a.mastersheet)
     st = read_any(a.strata).rename(columns={"participant_id": "sub", "ses_id": "ses"})
     keep = [c for c in ("manufacturer", "acquisition", "stratum_bold", "stratum_t1") if c in st.columns]
-    df = df.merge(st[["sub", "ses"] + keep].drop_duplicates(["sub", "ses"]), on=["sub", "ses"], how="left")
+    df = df.merge(st[["sub", "ses"] + keep].drop_duplicates(["sub", "ses"]), on=["sub", "ses"], how="left",
+                  suffixes=("", "_strata"))
+    if "manufacturer_strata" in df:
+        df["manufacturer"] = df["manufacturer_strata"].fillna(df["manufacturer"])
+        df = df.drop(columns=["manufacturer_strata"])
+    df["tr_group"] = np.select([df["TR"].between(0.5, 1.0), df["TR"].between(2.9, 3.1)],
+                               ["multiband", "single-band"], default="other TR")
+    df.loc[df["TR"].isna(), "tr_group"] = np.nan
     df = stage_columns(df, a.stage_dir)
     df = sidecar_flags(df, a.bids_dir)
 
