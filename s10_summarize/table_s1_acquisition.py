@@ -2,7 +2,7 @@
 """Supplementary Table S1: rs-fMRI acquisition parameters by ADNI phase,
 manufacturer and acquisition type, for all downloaded sessions.
 
-    python paper/table_s1_acquisition.py --manifest session_manifest.csv --out-dir paper_out
+    python s10_summarize/table_s1_acquisition.py --manifest session_manifest.csv --out-dir paper_out
 """
 
 from __future__ import annotations

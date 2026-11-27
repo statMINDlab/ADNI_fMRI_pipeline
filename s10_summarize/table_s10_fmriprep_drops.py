@@ -9,7 +9,7 @@ writes with --out (columns sub, ses, class), labelled PASS=PATH. Optionally,
 which then replaces the parser's label for that subject (e.g. "FreeSurfer
 recon-all failed (session excluded)").
 
-    python paper/table_s10_fmriprep_drops.py \\
+    python s10_summarize/table_s10_fmriprep_drops.py \\
         --pass "First pass=drops_first.tsv" "After re-runs=drops_final.tsv" --out-dir paper_out
 """
 

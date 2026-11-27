@@ -9,7 +9,7 @@ per participant). MMSE is the MMSE of the clinical visit matched to the first
 session in Step 9 (--matched-clinical, the swimlane's merged CSV) or, without
 it, the MMSE visit nearest the scan within --mmse-window days.
 
-    python paper/table5_demographics.py --manifest session_manifest.csv \\
+    python s10_summarize/table5_demographics.py --manifest session_manifest.csv \\
         --ptdemog PTDEMOG.csv --mmse MMSE.csv --out-dir paper_out
 """
 

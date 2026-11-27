@@ -8,7 +8,7 @@ tail, stratum, n_fit, thresh_val, n_flagged) and, optionally,
 euler_outliers.tsv (sub, ses, avg_en, stratum, n_fit, euler_thresh,
 exclude_euler).
 
-    python paper/table_s2_s3_thresholds.py --thresholds s6_mriqc/iqm_thresholds.tsv \\
+    python s10_summarize/table_s2_s3_thresholds.py --thresholds s6_mriqc/iqm_thresholds.tsv \\
         --euler s8_final_qc/euler_outliers.tsv --out-dir paper_out
 """
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Rebuild the manuscript's tables and data figures (see paper/README.md).
+# Rebuild the manuscript's tables and data figures (see s10_summarize/README.md).
 # Set the paths below, then run from the repository root:
-#     bash paper/make_all.sh
+#     bash s10_summarize/make_all.sh
 # Every input stays with the ADNI data; OUT receives counts-only tables and figures,
 # except OUT/stages and OUT/session_manifest.csv, which contain IDs.
 set -euo pipefail
@@ -31,22 +31,22 @@ python s9_clinical_imaging_merge/build_session_manifest.py --stage-dir "$OUT/sta
   ${NOSYN:+--no-syn-subjects "$NOSYN"} --dxsum "$ADNI_CSV/DXSUM.csv" --out "$OUT/session_manifest.csv"
 
 M="$OUT/session_manifest.csv"
-python paper/stage_breakdown.py --manifest "$M" --out-dir "$OUT"
+python s10_summarize/stage_breakdown.py --manifest "$M" --out-dir "$OUT"
 if [ -n "$MATCHED_180" ]; then
-  python paper/table5_demographics.py --manifest "$M" --ptdemog "$ADNI_CSV/PTDEMOG.csv" \
+  python s10_summarize/table5_demographics.py --manifest "$M" --ptdemog "$ADNI_CSV/PTDEMOG.csv" \
     --matched-clinical "$MATCHED_180" --out-dir "$OUT"
 else
-  python paper/table5_demographics.py --manifest "$M" --ptdemog "$ADNI_CSV/PTDEMOG.csv" \
+  python s10_summarize/table5_demographics.py --manifest "$M" --ptdemog "$ADNI_CSV/PTDEMOG.csv" \
     --mmse "$ADNI_CSV/MMSE.csv" --out-dir "$OUT"
 fi
-python paper/table_s1_acquisition.py --manifest "$M" --out-dir "$OUT"
-python paper/table_s2_s3_thresholds.py --thresholds "$THRESHOLDS" --euler "$EULER" --out-dir "$OUT"
-python paper/table_s7_exclusion_regression.py --manifest "$M" --ptdemog "$ADNI_CSV/PTDEMOG.csv" --out-dir "$OUT"
+python s10_summarize/table_s1_acquisition.py --manifest "$M" --out-dir "$OUT"
+python s10_summarize/table_s2_s3_thresholds.py --thresholds "$THRESHOLDS" --euler "$EULER" --out-dir "$OUT"
+python s10_summarize/table_s7_exclusion_regression.py --manifest "$M" --ptdemog "$ADNI_CSV/PTDEMOG.csv" --out-dir "$OUT"
 if [ -n "$MATCHED_180" ] && [ -n "$MATCHED_90" ]; then
-  python paper/table_s8_matching_window.py --matched "180=$MATCHED_180" "90=$MATCHED_90" --out-dir "$OUT"
+  python s10_summarize/table_s8_matching_window.py --matched "180=$MATCHED_180" "90=$MATCHED_90" --out-dir "$OUT"
 fi
-python paper/figure_upset_iqm.py --iqms "$IQMS" --thresholds "$THRESHOLDS" --strata "$STRATA" \
+python s10_summarize/figure_upset_iqm.py --iqms "$IQMS" --thresholds "$THRESHOLDS" --strata "$STRATA" \
   --euler "$EULER" --out-dir "$OUT"
-python paper/qc_distributions.py --manifest "$M" --iqms "$IQMS" --thresholds "$THRESHOLDS" --out-dir "$OUT"
+python s10_summarize/qc_distributions.py --manifest "$M" --iqms "$IQMS" --thresholds "$THRESHOLDS" --out-dir "$OUT"
 echo "Done. Tables (.csv/.md) and figures (.png) are in $OUT."
-echo "Table S10 needs the classifier outputs: see paper/table_s10_fmriprep_drops.py."
+echo "Table S10 needs the classifier outputs: see s10_summarize/table_s10_fmriprep_drops.py."

@@ -12,7 +12,7 @@ Outputs (in --out-dir):
 
 Cells read "subjects/sessions (−sessions dropped at this stage)".
 
-    python paper/stage_breakdown.py --manifest session_manifest.csv --out-dir paper_out
+    python s10_summarize/stage_breakdown.py --manifest session_manifest.csv --out-dir paper_out
 """
 
 from __future__ import annotations
