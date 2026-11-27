@@ -9,7 +9,7 @@ and BOLD IQMs). The counts in Supplementary Tables S2/S3 come from the R step,
 which fits each modality on all of its scans, so a few T1w counts can be
 slightly higher there. Euler flags come from euler_outliers.tsv.
 
-    python paper/figure_upset_iqm.py --iqms s6_mriqc/all_IQMs_with_QC_flags_clean.csv \\
+    python s10_summarize/figure_upset_iqm.py --iqms s6_mriqc/all_IQMs_with_QC_flags_clean.csv \\
         --thresholds s6_mriqc/iqm_thresholds.tsv --strata s6_mriqc/iqm_strata.csv \\
         --euler s8_final_qc/euler_outliers.tsv --out-dir paper_out
 """

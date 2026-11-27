@@ -689,5 +689,5 @@ s4b_slice_timing/slice_timing_imputed*.tsv
 session_manifest*.csv
 stages/
 
-# Manuscript table/figure outputs (paper/make_all.sh); stages/ and the manifest contain IDs.
+# Manuscript table/figure outputs (s10_summarize/make_all.sh); stages/ and the manifest contain IDs.
 paper_out/

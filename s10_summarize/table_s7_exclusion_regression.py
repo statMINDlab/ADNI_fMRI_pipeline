@@ -7,7 +7,7 @@ Sessions without a diagnosis (manifest column --dx-column), acquisition, age or
 sex are left out; the caption reports the number of sessions and participants
 used.
 
-    python paper/table_s7_exclusion_regression.py --manifest session_manifest.csv \\
+    python s10_summarize/table_s7_exclusion_regression.py --manifest session_manifest.csv \\
         --ptdemog PTDEMOG.csv --out-dir paper_out
 """
 

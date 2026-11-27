@@ -6,7 +6,7 @@ Inputs are the per-session matched tables that
 s9_clinical_imaging_merge/adni_swimlane_clinical.py writes for each window
 (columns sub, ses, dx, matched, clin_days_diff). Give them as WINDOW=PATH.
 
-    python paper/table_s8_matching_window.py \\
+    python s10_summarize/table_s8_matching_window.py \\
         --matched 180=merged_sessions_180d.csv 90=merged_sessions_90d.csv --out-dir paper_out
 """
 

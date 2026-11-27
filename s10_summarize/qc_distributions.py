@@ -7,7 +7,7 @@ Only sessions that reached MRIQC have IQMs. In the stratum figures each panel
 shows its stratum's own cutoff (iqm_thresholds.tsv); the other figures show no
 cutoff, because cutoffs differ by stratum.
 
-    python paper/qc_distributions.py --manifest session_manifest.csv \\
+    python s10_summarize/qc_distributions.py --manifest session_manifest.csv \\
         --iqms s6_mriqc/all_IQMs_with_QC_flags_clean.csv \\
         --thresholds s6_mriqc/iqm_thresholds.tsv --out-dir paper_out
 """
