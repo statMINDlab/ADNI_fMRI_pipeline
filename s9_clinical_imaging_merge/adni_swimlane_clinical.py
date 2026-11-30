@@ -110,9 +110,23 @@ def load_imaging(path: str) -> pd.DataFrame:
 def _prep_clin(df: pd.DataFrame, date_col: str, score_cols: list) -> pd.DataFrame:
     """Standardise one clinical table to RID + clin_date + scores."""
     df = df.copy()
+    # ADNI exports differ in the name of the visit-date column: newer tables use
+    # VISDATE, older ones EXAMDATE (or only USERDATE, the data-entry date).
+    for cand in (date_col, "EXAMDATE", "USERDATE"):
+        if cand in df.columns:
+            date_col = cand
+            break
+    else:
+        raise KeyError(f"no visit-date column (VISDATE/EXAMDATE/USERDATE) in table with columns {list(df.columns)[:15]}")
+    if "VISCODE2" not in df.columns and "VISCODE" in df.columns:
+        df["VISCODE2"] = df["VISCODE"]
     df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
-    df = df.dropna(subset=["PTID", date_col])
-    df["RID"] = df["PTID"].str.extract(r"(\d+)$").astype(int)
+    if "PTID" in df.columns:
+        df = df.dropna(subset=["PTID", date_col])
+        df["RID"] = df["PTID"].str.extract(r"(\d+)$").astype(int)
+    else:
+        df = df.dropna(subset=["RID", date_col])
+        df["RID"] = df["RID"].astype(int)
     keep = ["RID", "VISCODE2", date_col] + [c for c in score_cols if c in df.columns]
     return df[keep].rename(columns={date_col: "clin_date"})
 
