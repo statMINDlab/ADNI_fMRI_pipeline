@@ -21,7 +21,7 @@ import statsmodels.formula.api as smf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import load_manifest, np, pd, write_table  # noqa: E402
-from table5_demographics import demographics  # noqa: E402
+from table5_demographics import _rid, demographics  # noqa: E402
 
 TERMS = {
     "Intercept": "Intercept (CN, Siemens single-band, male, mean age)",
@@ -59,7 +59,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     m = load_manifest(a.manifest)
-    m = m.merge(demographics(a.ptdemog), on="Subject_ID", how="left")
+    m["RID"] = _rid(m["Subject_ID"])
+    m = m.merge(demographics(a.ptdemog), on="RID", how="left")
     dob = pd.to_datetime(dict(year=m["dob_year"], month=m["dob_month"].fillna(7), day=15), errors="coerce")
     d = pd.DataFrame({
         "excluded": (m["status"] == "excluded").astype(int),
