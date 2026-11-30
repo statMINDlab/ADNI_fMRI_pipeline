@@ -31,12 +31,28 @@ def first_valid(s: pd.Series):
     return s.iloc[0] if len(s) else np.nan
 
 
+def _rid(x: pd.Series) -> pd.Series:
+    """ADNI RID (int) from a PTID / Subject_ID such as 002_S_0295."""
+    return pd.to_numeric(x.astype(str).str.extract(r"(\d+)\s*$")[0], errors="coerce")
+
+
+def _date_col(d: pd.DataFrame) -> str:
+    for c in ("VISDATE", "EXAMDATE", "USERDATE"):
+        if c in d.columns:
+            return c
+    raise KeyError("no visit-date column (VISDATE/EXAMDATE/USERDATE)")
+
+
 def demographics(path) -> pd.DataFrame:
+    """One row per participant, keyed by RID (works for exports with or without PTID)."""
     d = read_any(path)
-    d["Subject_ID"] = d["PTID"]
+    d["RID"] = _rid(d["PTID"]) if "PTID" in d.columns else pd.to_numeric(d["RID"], errors="coerce")
     d["race1"] = pd.to_numeric(d["PTRACCAT"].astype(str).str.split("|").str[0], errors="coerce")
-    d["dobm"] = pd.to_numeric(d["PTDOB"].astype(str).str.split("/").str[0], errors="coerce")
-    g = d.sort_values("VISDATE").groupby("Subject_ID")
+    if "PTDOB" in d.columns:
+        d["dobm"] = pd.to_numeric(d["PTDOB"].astype(str).str.split("/").str[0], errors="coerce")
+    else:
+        d["dobm"] = pd.to_numeric(d.get("PTDOBMM"), errors="coerce")
+    g = d.sort_values(_date_col(d)).groupby("RID")
     out = pd.DataFrame({
         "sex": g["PTGENDER"].agg(first_valid),
         "educ": g["PTEDUCAT"].agg(first_valid),
@@ -49,7 +65,11 @@ def demographics(path) -> pd.DataFrame:
 
 
 def nearest_mmse(sessions: pd.DataFrame, path, window: int) -> pd.Series:
-    mm = read_any(path)[["PTID", "VISDATE", "MMSCORE"]].copy()
+    raw = read_any(path)
+    if "PTID" not in raw.columns:
+        raise KeyError("MMSE table has no PTID; use --matched-clinical (Step 9 output) instead")
+    dc = _date_col(raw)
+    mm = raw[["PTID", dc, "MMSCORE"]].rename(columns={dc: "VISDATE"}).copy()
     mm["VISDATE"] = pd.to_datetime(mm["VISDATE"], errors="coerce")
     mm["MMSCORE"] = pd.to_numeric(mm["MMSCORE"], errors="coerce")
     mm = mm[(mm["MMSCORE"] >= 0) & (mm["MMSCORE"] <= 30)].dropna()
@@ -83,7 +103,8 @@ def main(argv=None):
     first = r.groupby("sub").head(1).copy()
     grp_rows = r.groupby("sub").head(1) if a.group_session == "first" else r.groupby("sub").tail(1)
     first["group"] = first["sub"].map(dict(zip(grp_rows["sub"], grp_rows[a.dx_column], strict=True)))
-    first = first.merge(demographics(a.ptdemog), on="Subject_ID", how="left")
+    first["RID"] = _rid(first["Subject_ID"])
+    first = first.merge(demographics(a.ptdemog), on="RID", how="left")
     dob = pd.to_datetime(dict(year=first["dob_year"], month=first["dob_month"].fillna(7), day=15), errors="coerce")
     first["age"] = (first["scan_date"] - dob).dt.days / 365.25
     if a.matched_clinical:
