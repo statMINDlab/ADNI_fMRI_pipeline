@@ -40,6 +40,34 @@ python s8_final_qc/summarize_motion_from_confounds.py \
   --output-dir s8_final_qc
 ```
 
+### 8.1b) Lagged and respiratory-filtered FD (fMRIscrub)
+
+Script: `s8_final_qc/summarize_motion_fmriscrub.R`
+
+fMRIPrep's `framewise_displacement` is computed frame to frame from unfiltered
+realignment parameters. In multiband data (ADNI 3 Siemens, TR = 0.607 s) this
+FD is inflated by apparent motion at the respiratory frequency, and an FD over
+0.6 s is not on the same scale as an FD over 3 s. This script recomputes FD
+from the six realignment parameters with `fMRIscrub::FD()`:
+
+- multiband (TR < 1 s): realignment parameters notch-filtered at 0.31–0.43 Hz
+  (Fair et al., 2020), FD over 4 frames (`--mb-lag`, about 2.4 s);
+- single-band (TR about 3 s): FD over 1 frame, unfiltered. The respiratory
+  band is above the Nyquist frequency at this TR, so it cannot be notch
+  filtered; the values equal fMRIPrep's column (the script checks this).
+
+It writes `motion_summary.tsv` (and `motion_timeseries.tsv`) with the same
+columns as 8.1, plus `fd_method`, `fd_lag`, `fd_resp_filtered` and
+`mean_fd_fmriprep_unfiltered`, so `finalize_inclusion.py` reads it unchanged.
+Needs fMRIscrub >= 0.15.0 (`remotes::install_github("mandymejia/fMRIscrub", ref = "15.0")`)
+and gsignal.
+
+```bash
+Rscript s8_final_qc/summarize_motion_fmriscrub.R \
+  --derivatives-dir /path/to/derivatives/fmriprep \
+  --output-dir s8_final_qc/motion_fmriscrub --tr-table s6_mriqc/iqm_strata.csv
+```
+
 ## 8.2) Extract Euler numbers from FreeSurfer
 
 Script: `s8_final_qc/extract_euler_from_freesurfer.py`
