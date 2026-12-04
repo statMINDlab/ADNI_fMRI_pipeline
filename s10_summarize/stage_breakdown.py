@@ -7,7 +7,7 @@ Outputs (in --out-dir):
   table_s5_by_phase.csv/.md              Supplementary Table S5
   table_s6_by_diagnosis.csv/.md          Supplementary Table S6
   table4_by_tr.csv/.md, table4_by_site.csv/.md (Supplementary File 3)
-  figure6_attrition_by_group.png         Figure 6
+  figure6_attrition_by_group.png         Figure 6 (counts and %; omits Unknown and other TR)
   supp_figure14_attrition_by_site.png    Supplementary Figure 14
 
 Cells read "subjects/sessions (−sessions dropped at this stage)".
@@ -97,35 +97,50 @@ def main(argv=None):
         longs[lab] = lt
         write_table(wide(lt, PHASE_LABEL if col == "phase" else None), a.out_dir, name)
 
-    # Figure 6: % of sessions remaining, one panel per grouping (not site)
+    # Figure 6: sessions remaining (top row: counts, bottom row: % of initial sessions),
+    # one column per grouping (not site). Sessions with unknown group membership and the
+    # "other TR" group are left out of the figure (they stay in the tables).
     small = [g for g in GROUPS if g[0] != "site"]
-    fig, axes = plt.subplots(1, len(small), figsize=(4.1 * len(small), 3.8), sharey=True)
+    omit = {"Unknown", "other TR"}
     palette = [(.08, .45, .8), (.8, .34, .44), (.35, .6, .3), (.55, .45, .7)]
     x = np.arange(len(STAGES))
-    for ax, (col, lab, order, _) in zip(axes, small, strict=True):
-        d, ends = longs[lab], []
-        for j, c in enumerate(dict.fromkeys(d.group)):
-            dd = d[d.group == c].sort_values("stage_idx")
-            colr = (.6, .6, .6) if c == "Unknown" else palette[j % len(palette)]
-            ax.plot(x, dd.pct_of_start, marker="o", ms=3.5, lw=1.8, color=colr, ls="--" if c == "Unknown" else "-")
-            name = PHASE_LABEL.get(c, c)
-            ends.append([dd.pct_of_start.iloc[-1], f"{name} ({dd.sessions.iloc[-1]}/{dd.sessions.iloc[0]})", colr])
-        ends.sort(key=lambda e: e[0])
-        ys = [e[0] for e in ends]
-        for k in range(1, len(ys)):
-            ys[k] = max(ys[k], ys[k - 1] + 7)
-        for (yv, txt, colr), yl in zip(ends, ys, strict=True):
-            ax.annotate(txt, xy=(x[-1], yv), xytext=(x[-1] + 0.3, yl), va="center", fontsize=8,
-                        color=colr, annotation_clip=False)
-        ax.set_title(lab, fontsize=12, fontweight="bold", loc="left")
-        ax.set_xticks(x)
-        ax.set_xticklabels(SHORT, rotation=45, ha="right", fontsize=8)
-        ax.set_ylim(0, 103)
-        ax.grid(axis="y", color="0.9", lw=0.6)
-        for side in ("top", "right"):
-            ax.spines[side].set_visible(False)
-    axes[0].set_ylabel("% of initial sessions remaining")
-    fig.tight_layout(w_pad=6)
+    fig, axes = plt.subplots(2, len(small), figsize=(4.1 * len(small), 7.4), sharex=True)
+    for row, metric in enumerate(("sessions", "pct_of_start")):
+        for ax, (col, lab, order, _) in zip(axes[row], small, strict=True):
+            d, ends = longs[lab], []
+            groups = [c for c in dict.fromkeys(d.group) if c not in omit]
+            for j, c in enumerate(groups):
+                dd = d[d.group == c].sort_values("stage_idx")
+                colr = palette[j % len(palette)]
+                ax.plot(x, dd[metric], marker="o", ms=3.5, lw=1.8, color=colr)
+                name = PHASE_LABEL.get(c, c)
+                txt = f"{name} ({dd.sessions.iloc[-1]})" if metric == "sessions" else \
+                    f"{name} ({100 * dd.sessions.iloc[-1] / dd.sessions.iloc[0]:.0f}%)"
+                ends.append([dd[metric].iloc[-1], txt, colr])
+            top = 103 if metric == "pct_of_start" else 1.06 * max(
+                d[(d.stage_idx == 0) & d.group.isin(groups)].sessions.max(), 1)
+            ends.sort(key=lambda e: e[0])
+            ys = [e[0] for e in ends]
+            for k in range(1, len(ys)):
+                ys[k] = max(ys[k], ys[k - 1] + 0.07 * top)
+            for (yv, txt, colr), yl in zip(ends, ys, strict=True):
+                ax.annotate(txt, xy=(x[-1], yv), xytext=(x[-1] + 0.3, yl), va="center", fontsize=8,
+                            color=colr, annotation_clip=False)
+            if row == 0:
+                ax.set_title(lab, fontsize=12, fontweight="bold", loc="left")
+            ax.set_xticks(x)
+            ax.set_xticklabels(SHORT, rotation=45, ha="right", fontsize=8)
+            ax.tick_params(axis="x", labelbottom=row == 1)
+            ax.set_ylim(0, top)
+            ax.grid(axis="y", color="0.9", lw=0.6)
+            for side in ("top", "right"):
+                ax.spines[side].set_visible(False)
+    axes[0, 0].set_ylabel("Sessions remaining")
+    axes[1, 0].set_ylabel("% of initial sessions remaining")
+    for ax in axes[1, 1:]:
+        ax.sharey(axes[1, 0])
+        ax.tick_params(axis="y", labelleft=False)
+    fig.tight_layout(w_pad=6, h_pad=1.5)
     fig.savefig(a.out_dir / "figure6_attrition_by_group.png", dpi=a.dpi, bbox_inches="tight")
     plt.close(fig)
 
