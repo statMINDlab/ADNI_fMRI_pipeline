@@ -185,6 +185,13 @@ def main():
               "false in the desc-preproc_bold.json sidecars under this fMRIPrep output folder)."),
     )
     parser.add_argument(
+        "--slice-timing-pending",
+        default=None,
+        metavar="TSV",
+        help=("sub/ses table of sessions queued for an fMRIPrep re-run with slice timing; "
+              "with --require-slice-timing they are kept (not excluded) and listed as pending."),
+    )
+    parser.add_argument(
         "--output-dir",
         required=True,
         help="Directory to save included_sessions.tsv and excluded_sessions.tsv",
@@ -275,7 +282,16 @@ def main():
     if args.require_slice_timing is not None:
         st = [slice_timing_status(args.require_slice_timing, a, b)
               for a, b in zip(merged["sub"], merged["ses"], strict=True)]
-        merged["slice_timing_corrected"] = st
+        merged["slice_timing_corrected"] = pd.Series(st, index=merged.index, dtype=object)
+        if args.slice_timing_pending is not None:
+            pend = pd.read_csv(args.slice_timing_pending, sep="\t")[["sub", "ses"]].astype(str)
+            key = set(zip(pend["sub"], pend["ses"], strict=True))
+            is_p = [(a, b) in key for a, b in zip(merged["sub"].astype(str), merged["ses"].astype(str), strict=True)]
+            merged["slice_timing_pending"] = is_p
+            n_p = sum(p and v is False for p, v in zip(is_p, st, strict=True))
+            merged["slice_timing_corrected"] = pd.Series(
+                [None if p else v for p, v in zip(is_p, st, strict=True)], index=merged.index, dtype=object)
+            print(f"{n_p} of them are pending an fMRIPrep re-run ({args.slice_timing_pending}) and are kept.")
         n_unknown = sum(v is None for v in st)
         print(f"{sum(v is False for v in st)} sessions without slice-timing correction "
               f"(from {args.require_slice_timing}).")
