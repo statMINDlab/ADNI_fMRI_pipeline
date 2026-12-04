@@ -232,7 +232,7 @@ def main(argv=None):
     if a.iqms:
         iq = read_any(a.iqms)
         flags = [c for c in iq.columns if c.startswith("excluded_") and c != "excluded_any"]
-        fdcol = next((c for c in ("fd_mean", "bold_fd_mean", "fd_mean_bold") if c in iq.columns), None)
+        fdcol = next((c for c in ("bold_upper_fd_mean", "fd_mean", "bold_fd_mean", "fd_mean_bold") if c in iq.columns), None)
         keep = flags + ([fdcol] if fdcol else [])
         df = df.merge(iq[["sub", "ses"] + keep].drop_duplicates(["sub", "ses"]), on=["sub", "ses"], how="left")
         if fdcol:  # MRIQC mean FD (unfiltered, lag 1), for sessions with MRIQC output
