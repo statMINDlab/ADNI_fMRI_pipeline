@@ -232,7 +232,11 @@ def main(argv=None):
     if a.iqms:
         iq = read_any(a.iqms)
         flags = [c for c in iq.columns if c.startswith("excluded_") and c != "excluded_any"]
-        df = df.merge(iq[["sub", "ses"] + flags].drop_duplicates(["sub", "ses"]), on=["sub", "ses"], how="left")
+        fdcol = next((c for c in ("fd_mean", "bold_fd_mean", "fd_mean_bold") if c in iq.columns), None)
+        keep = flags + ([fdcol] if fdcol else [])
+        df = df.merge(iq[["sub", "ses"] + keep].drop_duplicates(["sub", "ses"]), on=["sub", "ses"], how="left")
+        if fdcol:  # MRIQC mean FD (unfiltered, lag 1), for sessions with MRIQC output
+            df = df.rename(columns={fdcol: "mriqc_fd_mean"})
         why = df[flags].fillna(False).astype(bool).apply(
             lambda r: ";".join(c.replace("excluded_", "mriqc_") for c in flags if r[c]), axis=1)
         reasons = reasons.mask(df["excluded_at"].eq("Post-MRIQC QC"), why)

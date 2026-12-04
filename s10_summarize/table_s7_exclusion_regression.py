@@ -3,6 +3,11 @@
 on diagnosis at the imaging visit, acquisition, age and sex, with standard
 errors clustered by participant.
 
+Model 2 adds head motion: MRIQC mean FD, log-transformed and z-scored within
+acquisition (FD depends on the TR, so its raw scale differs between single-band
+and multiband). It is fit on the sessions with MRIQC output (manifest column
+mriqc_fd_mean), i.e. without sessions lost before MRIQC.
+
 Sessions without a diagnosis (manifest column --dx-column), acquisition, age or
 sex are left out; the caption reports the number of sessions and participants
 used.
@@ -33,6 +38,7 @@ TERMS = {
         "Acquisition: Siemens multiband (vs. Siemens single-band)",
     "age10": "Age (per 10 years)",
     "female": "Female (vs. male)",
+    "fdz": "Mean FD (per SD of log mean FD within acquisition)",
 }
 
 
@@ -69,25 +75,42 @@ def main(argv=None):
         "age10": (m["scan_date"] - dob).dt.days / 3652.5,
         "female": (m["sex"] == 2).astype(float).where(m["sex"].isin([1, 2])),
         "sub": m["sub"],
-    }).dropna()
-    centre = d["age10"].mean() * 10 if a.age_center is None else a.age_center
-    d["age10"] = d["age10"] - centre / 10
-    fit = smf.logit("excluded ~ C(dx, Treatment('CN')) + C(acq, Treatment('Siemens single-band')) + age10 + female",
-                    data=d).fit(disp=False, cov_type="cluster",
-                                cov_kwds={"groups": pd.factorize(d["sub"])[0]})
-    ci = np.exp(fit.conf_int())
-    t = pd.DataFrame({
-        "Odds ratio": np.exp(fit.params).map(lambda v: f"{v:.2f}"),
-        "95% CI": [f"{lo:.2f}–{hi:.2f}" for lo, hi in ci.values],
-        "p": fit.pvalues.map(fmt_p),
+        "fd": pd.to_numeric(m["mriqc_fd_mean"], errors="coerce") if "mriqc_fd_mean" in m else np.nan,
     })
-    t.index = [TERMS.get(i, i) for i in t.index]
+    d1 = d.drop(columns="fd").dropna()
+    centre = d1["age10"].mean() * 10 if a.age_center is None else a.age_center
+    rhs = "C(dx, Treatment('CN')) + C(acq, Treatment('Siemens single-band')) + age10 + female"
+
+    def fit(data, formula):
+        data = data.copy()
+        data["age10"] = data["age10"] - centre / 10
+        f = smf.logit(formula, data=data).fit(disp=False, cov_type="cluster",
+                                             cov_kwds={"groups": pd.factorize(data["sub"])[0]})
+        ci = np.exp(f.conf_int())
+        out = pd.DataFrame({
+            "Odds ratio": np.exp(f.params).map(lambda v: f"{v:.2f}"),
+            "95% CI": [f"{lo:.2f}–{hi:.2f}" for lo, hi in ci.values],
+            "p": f.pvalues.map(fmt_p),
+        })
+        out.index = [TERMS.get(i, i) for i in out.index]
+        return out
+
+    t = fit(d1, "excluded ~ " + rhs)
+    print(f"Model 1: {len(d1):,} sessions, {d1['sub'].nunique():,} participants "
+          f"(left out for missing covariates: {len(m) - len(d1)})")
+    d2 = d[d["fd"] > 0].dropna()
+    if len(d2):
+        lf = np.log(d2["fd"])
+        d2 = d2.assign(fdz=(lf - lf.groupby(d2["acq"]).transform("mean")) / lf.groupby(d2["acq"]).transform("std"))
+        t2 = fit(d2, "excluded ~ " + rhs + " + fdz")
+        print(f"Model 2 (with mean FD): {len(d2):,} sessions, {d2['sub'].nunique():,} participants, "
+              f"{int(d2['excluded'].sum())} excluded")
+        t = pd.concat({"Model 1": t, "Model 2 (+ mean FD)": t2}, axis=1)
+        t.columns = [f"{a_} – {b_}" for a_, b_ in t.columns]
+        t = t.fillna("")
     t.index.name = "Term"
-    print(f"{len(d):,} sessions, {d['sub'].nunique():,} participants "
-          f"(left out for missing covariates: {len(m) - len(d)})")
     write_table(t, a.out_dir, "table_s7_exclusion_regression")
     print(t.to_string())
-
 
 if __name__ == "__main__":
     main()
