@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 
 import argparse
+import glob
+import json
 import os
 import pandas as pd
 import numpy as np
@@ -84,6 +86,25 @@ def compute_sitewise_euler_exclusion(euler_df):
     return euler_flags, removed_subjects
 
 
+def slice_timing_status(fmriprep_dir, sub, ses):
+    """Return True/False from fMRIPrep's SliceTimingCorrected field, or None if unknown.
+
+    Reads every *desc-preproc_bold.json of the session; the session counts as
+    slice-time corrected only if all of them say SliceTimingCorrected: true.
+    """
+    js = glob.glob(os.path.join(fmriprep_dir, sub, ses, "func", "*desc-preproc_bold.json"))
+    vals = []
+    for j in js:
+        try:
+            with open(j) as f:
+                v = json.load(f).get("SliceTimingCorrected")
+        except (OSError, ValueError):
+            continue
+        if v is not None:
+            vals.append(bool(v))
+    return all(vals) if vals else None
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=("Combine motion (>= --min-minutes of data with FD_P <= --expected-fd-thresh) "
@@ -155,6 +176,13 @@ def main():
         type=float,
         default=None,
         help="Optional legacy rule: exclude runs with > this proportion of censored frames (off by default).",
+    )
+    parser.add_argument(
+        "--require-slice-timing",
+        default=None,
+        metavar="FMRIPREP_DIR",
+        help=("Exclude sessions that fMRIPrep did not slice-time correct (SliceTimingCorrected "
+              "false in the desc-preproc_bold.json sidecars under this fMRIPrep output folder)."),
     )
     parser.add_argument(
         "--output-dir",
@@ -243,7 +271,18 @@ def main():
     else:
         merged["exclude_mriqc"] = 0
 
-    # Apply motion + Euler + MRIQC exclusion rules
+    # Optional: sessions without slice-timing correction
+    if args.require_slice_timing is not None:
+        st = [slice_timing_status(args.require_slice_timing, a, b)
+              for a, b in zip(merged["sub"], merged["ses"], strict=True)]
+        merged["slice_timing_corrected"] = st
+        n_unknown = sum(v is None for v in st)
+        print(f"{sum(v is False for v in st)} sessions without slice-timing correction "
+              f"(from {args.require_slice_timing}).")
+        if n_unknown:
+            print(f"[WARN] {n_unknown} session(s) have no SliceTimingCorrected field; not excluded on this rule.")
+
+    # Apply motion + Euler + MRIQC (+ slice-timing) exclusion rules
     reasons = []
     exclude_flags = []
 
@@ -264,6 +303,9 @@ def main():
 
         if row["exclude_mriqc"] == 1:
             row_reasons.append("mriqc_outlier")
+
+        if args.require_slice_timing is not None and row["slice_timing_corrected"] is False:
+            row_reasons.append("no_slice_timing")
 
         if row_reasons:
             exclude_flags.append(1)
