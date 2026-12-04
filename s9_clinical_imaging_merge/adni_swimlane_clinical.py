@@ -984,7 +984,8 @@ if __name__ == "__main__":
     print(f"Saved: {args.combined_output}")
     if args.combined_image:
         # static export for the manuscript (requires the kaleido package)
-        cfig.write_image(args.combined_image, width=1500, scale=2)
+        # pass the layout height explicitly: kaleido otherwise falls back to 500 px
+        cfig.write_image(args.combined_image, width=1500, height=cfig.layout.height, scale=2)
         print(f"Saved: {args.combined_image}")
 
     # per-group gap summary

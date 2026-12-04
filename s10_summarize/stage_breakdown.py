@@ -104,7 +104,7 @@ def main(argv=None):
     omit = {"Unknown", "other TR"}
     palette = [(.08, .45, .8), (.8, .34, .44), (.35, .6, .3), (.55, .45, .7)]
     x = np.arange(len(STAGES))
-    fig, axes = plt.subplots(2, len(small), figsize=(4.1 * len(small), 7.4), sharex=True)
+    fig, axes = plt.subplots(2, len(small), figsize=(3.7 * len(small), 7.6), sharex=True)
     for row, metric in enumerate(("sessions", "pct_of_start")):
         for ax, (col, lab, order, _) in zip(axes[row], small, strict=True):
             d, ends = longs[lab], []
@@ -122,25 +122,27 @@ def main(argv=None):
             ends.sort(key=lambda e: e[0])
             ys = [e[0] for e in ends]
             for k in range(1, len(ys)):
-                ys[k] = max(ys[k], ys[k - 1] + 0.07 * top)
+                ys[k] = max(ys[k], ys[k - 1] + 0.085 * top)
             for (yv, txt, colr), yl in zip(ends, ys, strict=True):
-                ax.annotate(txt, xy=(x[-1], yv), xytext=(x[-1] + 0.3, yl), va="center", fontsize=8,
+                ax.annotate(txt, xy=(x[-1], yv), xytext=(x[-1] + 0.25, yl), va="center", fontsize=10.5,
                             color=colr, annotation_clip=False)
             if row == 0:
-                ax.set_title(lab, fontsize=12, fontweight="bold", loc="left")
+                ax.set_title(lab, fontsize=14, fontweight="bold", loc="left")
             ax.set_xticks(x)
-            ax.set_xticklabels(SHORT, rotation=45, ha="right", fontsize=8)
+            ax.set_xticklabels(SHORT, rotation=45, ha="right", fontsize=10.5)
+            ax.tick_params(axis="y", labelsize=10.5)
             ax.tick_params(axis="x", labelbottom=row == 1)
             ax.set_ylim(0, top)
             ax.grid(axis="y", color="0.9", lw=0.6)
             for side in ("top", "right"):
                 ax.spines[side].set_visible(False)
-    axes[0, 0].set_ylabel("Sessions remaining")
-    axes[1, 0].set_ylabel("% of initial sessions remaining")
+    axes[0, 0].set_ylabel("Sessions remaining", fontsize=12)
+    axes[1, 0].set_ylabel("% of initial sessions remaining", fontsize=12)
     for ax in axes[1, 1:]:
         ax.sharey(axes[1, 0])
         ax.tick_params(axis="y", labelleft=False)
-    fig.tight_layout(w_pad=6, h_pad=1.5)
+    fig.tight_layout(w_pad=1.0, h_pad=1.2)
+    fig.subplots_adjust(wspace=0.78)
     fig.savefig(a.out_dir / "figure6_attrition_by_group.png", dpi=a.dpi, bbox_inches="tight")
     plt.close(fig)
 
