@@ -54,20 +54,28 @@ def upset(f: pd.DataFrame, outfile: Path, max_sets=25, dpi=300):
     f = f[f.any(axis=1)]
     combos = f.apply(lambda r: tuple(c for c in f.columns if r[c]), axis=1).value_counts().head(max_sets)
     sets = list(f.sum().sort_values(ascending=True).index)
-    fig = plt.figure(figsize=(max(6, 0.38 * len(combos) + 3), 0.32 * len(sets) + 3.4))
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.3, max(3, 0.38 * len(combos))], height_ratios=[2, 0.32 * len(sets)],
-                          wspace=0.55, hspace=0.05)
-    ax_dot = fig.add_subplot(gs[1, 1])
-    ax_bar = fig.add_subplot(gs[0, 1], sharex=ax_dot)
-    ax_set = fig.add_subplot(gs[1, 0], sharey=ax_dot)
-    x = range(len(combos))
-    ax_bar.bar(x, combos.values, color="0.25")
+    single_c, multi_c = (.80, .34, .44), "0.25"
+    ncol = len(combos)
+    fig = plt.figure(figsize=(max(6, 0.38 * ncol + 4.2), 0.32 * len(sets) + 3.6))
+    gs = fig.add_gridspec(2, 2, width_ratios=[max(3, 0.38 * ncol), 1.3], height_ratios=[2, 0.32 * len(sets)],
+                          wspace=0.08, hspace=0.05)
+    ax_dot = fig.add_subplot(gs[1, 0])
+    ax_bar = fig.add_subplot(gs[0, 0], sharex=ax_dot)
+    ax_set = fig.add_subplot(gs[1, 1], sharey=ax_dot)
+    x = list(range(ncol))
+    colors = [single_c if len(c) == 1 else multi_c for c in combos.index]
+    ax_bar.bar(x, combos.values, color=colors)
     for xi, v in zip(x, combos.values, strict=True):
         ax_bar.text(xi, v, str(v), ha="center", va="bottom", fontsize=7)
     ax_bar.tick_params(axis="x", bottom=False, labelbottom=False)
     ax_bar.set_ylabel("Sessions")
     for side in ("top", "right"):
         ax_bar.spines[side].set_visible(False)
+    n_single = int((f.sum(axis=1) == 1).sum())
+    n_multi = int((f.sum(axis=1) > 1).sum())
+    ax_bar.legend(handles=[plt.Rectangle((0, 0), 1, 1, color=single_c), plt.Rectangle((0, 0), 1, 1, color=multi_c)],
+                  labels=[f"Single criterion ({n_single} sessions)", f"Two or more criteria ({n_multi} sessions)"],
+                  frameon=False, fontsize=8, loc="upper right")
     for xi, combo in zip(x, combos.index, strict=True):
         ys = [sets.index(c) for c in combo]
         ax_dot.scatter([xi] * len(sets), range(len(sets)), color="0.85", s=28)
@@ -78,16 +86,19 @@ def upset(f: pd.DataFrame, outfile: Path, max_sets=25, dpi=300):
     ax_dot.set_yticklabels(sets, fontsize=8)
     ax_dot.tick_params(axis="y", length=0)
     ax_dot.set_xticks([])
-    ax_dot.set_xlim(-0.7, len(combos) - 0.3)
+    ax_dot.set_xlabel("QC criteria combination")
+    ax_dot.set_xlim(-0.7, ncol - 0.3)
     ax_dot.set_ylim(-0.6, len(sets) - 0.4)
     for s in ax_dot.spines.values():
         s.set_visible(False)
     tot = f[sets].sum()
     ax_set.barh(range(len(sets)), tot.values, color="0.55")
-    ax_set.invert_xaxis()
+    for yi, v in enumerate(tot.values):
+        ax_set.text(v, yi, f" {int(v)}", va="center", ha="left", fontsize=7)
+    ax_set.set_xlim(0, 1.18 * max(tot.max(), 1))
     ax_set.tick_params(axis="y", left=False, labelleft=False)
     ax_set.set_xlabel("Sessions flagged")
-    for side in ("top", "left"):
+    for side in ("top", "right"):
         ax_set.spines[side].set_visible(False)
     fig.savefig(outfile, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
