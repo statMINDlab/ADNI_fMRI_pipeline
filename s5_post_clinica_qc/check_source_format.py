@@ -103,7 +103,7 @@ def main():
         m = inc.merge(conv[[c for c in keep if c in conv.columns]], on=["sub", "ses"], how="left", indicator=True)
         m["modality"] = mod
         m["in_conversion_info"] = m.pop("_merge") == "both"
-        m["sidecar_software"] = [sidecar_software(a.bids_dir, s, e, mod) for s, e in zip(m["sub"], m["ses"])]
+        m["sidecar_software"] = [sidecar_software(a.bids_dir, s, e, mod) for s, e in zip(m["sub"], m["ses"], strict=True)]
         dicom = m["in_conversion_info"] & ~m["path_is_nifti"].fillna(False).astype(bool) & (m["Is_Dicom"].fillna(True) != False)  # noqa: E712
         m["from_dicom"] = dicom
         rows.append(m)
